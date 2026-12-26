@@ -1,0 +1,37 @@
+{
+  "skills": {
+    "commit": {
+      "commit": "75839bac8c0b50c1bb81dd6db934e455874e815b",
+      "computedHash": "b7e1edee5a9bf94e60b4a60b0340e2a6dd6b917cc53810473c3f6c2f4f333a4c",
+      "installMode": "copy",
+      "skillPath": ".agents/skills/commit/SKILL.md",
+      "source": "hell0-fri3nd/agent-workflow",
+      "sourceType": "github"
+    },
+    "database-design": {
+      "commit": "75839bac8c0b50c1bb81dd6db934e455874e815b",
+      "computedHash": "b53dcf39e372d656298c6608cb234d78fdf78f7c4524debcd9ae42b81361dba7",
+      "installMode": "copy",
+      "skillPath": ".agents/skills/database-design/SKILL.md",
+      "source": "hell0-fri3nd/agent-workflow",
+      "sourceType": "github"
+    },
+    "monorepo-context": {
+      "commit": "75839bac8c0b50c1bb81dd6db934e455874e815b",
+      "computedHash": "37c21055bd33972e64a8d88e1d7b5849c4761b135f407b108f3fca414f980a40",
+      "installMode": "copy",
+      "skillPath": ".agents/skills/monorepo-context/SKILL.md",
+      "source": "hell0-fri3nd/agent-workflow",
+      "sourceType": "github"
+    },
+    "system-version": {
+      "commit": "75839bac8c0b50c1bb81dd6db934e455874e815b",
+      "computedHash": "5a937a0710a54b11a129c101dae77d6742f4632caffced750f9b3a8726213614",
+      "installMode": "copy",
+      "skillPath": ".agents/skills/system-version/SKILL.md",
+      "source": "hell0-fri3nd/agent-workflow",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
