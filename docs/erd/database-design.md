@@ -192,14 +192,15 @@ erDiagram
     attendance_guests["attendance.guests"] {
         uuid id PK
         varchar(200) name
-        varchar(11) contact_number
-        varchar(320) email "optional"
+        varchar(320) email
+        varchar(11) contact_number "optional"
         timestamptz consented_at
         uuid member_user_id "optional, id from identity.users"
         timestamptz created_at
         uuid created_by
         timestamptz updated_at
         uuid updated_by
+        UNIQUE uq_guests_email "email"
         UNIQUE uq_guests_contact_number "contact_number"
         INDEX ix_guests_member_user_id "member_user_id"
     }
@@ -467,8 +468,8 @@ columns are empty for a person who is not a member.
 - `ck_users_consented_at` (`num_nonnulls(account_number, birth_date, emergency_contact_name, emergency_contact_number, consented_at) in (0, 5)`). A member has all five; anyone else has none
 
 **Indexes:**
-- `uq_users_email` (`email`), unique, `where deleted_at is null` — sign in by email
-- `uq_users_contact_number` (`contact_number`), unique, `where deleted_at is null` — sign in, check in and find a member by number
+- `uq_users_email` (`email`), unique, `where deleted_at is null` — sign in, and check in by QR form, by email
+- `uq_users_contact_number` (`contact_number`), unique, `where deleted_at is null` — sign in and find a member by number
 - `ix_users_name` (`name gin_trgm_ops`), GIN — find a member by part of a name (FR-6, FR-16)
 
 ### `identity.roles`
@@ -599,12 +600,12 @@ Walk-ins without an account. FR-14, FR-16.
 | Column | Type | Null | Rule |
 |--------|------|------|------|
 | `name` | `varchar(200)` | no | |
-| `contact_number` | `varchar(11)` | no | 11 digits |
-| `email` | `varchar(320)` | yes | Lowercase |
+| `email` | `varchar(320)` | no | Lowercase |
+| `contact_number` | `varchar(11)` | yes | 11 digits, when given |
 | `consented_at` | `timestamptz` | no | Agreed to the privacy notice |
 | `member_user_id` | `uuid` | yes | Id from `identity.users`, no foreign key. Set when Staff confirm the guest is this member |
 
-**Constraints:** `uq_guests_contact_number` (`contact_number`), `ck_guests_contact_number` (`contact_number ~ '^[0-9]{11}$'`), `ck_guests_email` (`email = lower(email)`)
+**Constraints:** `uq_guests_email` (`email`), `uq_guests_contact_number` (`contact_number`; many guests may have none), `ck_guests_contact_number` (`contact_number ~ '^[0-9]{11}$'`), `ck_guests_email` (`email = lower(email)`)
 
 **Indexes:**
 - `ix_guests_member_user_id` (`member_user_id`) — a member's visits and payments from before joining
@@ -800,7 +801,7 @@ It is also the only record of check-ins and check-outs (FR-14 to FR-18); there i
 | `target_label` | The person's name, or the name typed on the form |
 | `actor_id` | Who did it: the member, or the Staff who settled it |
 | `session_hash` | The hash of the phone's visit code, for a guest |
-| `changes` | `visit_id` (the same in every event of one visit), `contact_number`, `method` (`app`, `qr_form`, `staff`), `consented_at`, and `payment_id` for a day pass |
+| `changes` | `visit_id` (the same in every event of one visit), `email`, `contact_number` when given, `method` (`app`, `qr_form`, `staff`), `consented_at`, and `payment_id` for a day pass |
 
 Where a person is now is the last event of their last `visit_id`. A visit with `visit.undo` as its last event does not count.
 
@@ -845,11 +846,11 @@ does not touch the other domain.
 | A price change applies to new purchases | `payments.amount` and `item_name`, `memberships.ends_on` and `coaching_packs.session_count` keep what was sold |
 | A sold package is hidden, not deleted | Service. Foreign keys from payments, memberships and coaching packs `restrict` it |
 | Sales per day, per month and per person | Service: added up from `billing.payments`, without cancelled ones. Never stored |
-| One open visit per number | Service, under a lock on the number: reads the last event before it writes the next. The database cannot refuse a second one |
+| One open visit per email | Service, under a lock on the email: reads the last event before it writes the next. The database cannot refuse a second one |
 | A repeat within 2 hours warns Staff | Service |
 | A guest is checked in only after paying; an expired member renews or pays | Service, with `payment_id` in the `visit.check_in` event |
 | One day pass covers one visit | Service: looks for another check-in with the same `payment_id` that was not undone |
-| A name that doesn't match waits, and the page doesn't say why | Service: a `visit.request` event with no `target_id`, and one answer for every case |
+| A name that doesn't match the email, or a number saved for someone else, waits, and the page doesn't say why | Service: a `visit.request` event with no `target_id`, and one answer for every case |
 | Open visits close at closing time | Job: writes `visit.close`. A visit closed while waiting has no `visit.check_in`, so it is never counted |
 | Undo a check-in | Service: writes `visit.undo`; no event is ever changed or removed. The day pass can be used again |
 | A guest who joins keeps their history | Service sets `guests.member_user_id` after Staff confirm; old rows do not change |
@@ -887,6 +888,7 @@ does not touch the other domain.
 | A day pass is only a payment, linked to a check-in | Owner's decision. A ₱150 pass must not make someone "expiring" and send reminders | A one-day membership |
 | `packages.kind` in place of `unit` | A 1-day pass and a membership in days are now different things. The unit follows from the kind | `unit` (`day`, `session`) alone; keeping both, where one depends on the other |
 | No table for shifts or a daily cash count | Owner's decision: totals come from the actual sales, and each payment records who received it | `shifts` or `daily_closings`, which also keep the cash counted in the drawer |
+| A guest's email is required and their number optional | Owner's decision. The email says who is checking in; members already have one | The contact number as the required, unique value |
 | `guests.member_user_id` | Owner's decision: a guest's history follows them. Old rows stay as they were | Rewriting old visits and payments |
 | No photo: `users.photo_name` is left out | Owner's decision. People are shown by their initials | `photo_name` on `users`, with the photo outside the database |
 | No `version` column | Owner's decision. When two people edit the same row at once, the last save wins and nobody is warned. | `version` on every table, which refuses the older save |

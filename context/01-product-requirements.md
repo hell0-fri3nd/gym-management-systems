@@ -12,8 +12,8 @@ has stated is here: nothing is invented.
 | Id | Domain | Screen | Requirement | Done when |
 |----|--------|--------|-------------|-----------|
 | FR-1 | identity | `/sign-in` | Sign in with email or contact number and password | Wrong details give one plain message |
-| FR-2 | identity | `/sign-in/pin` | Staff already signed in with a password continue with their 6-digit PIN when their access runs out | Locks after 5 wrong tries; signing in with the password unlocks it |
-| FR-3 | identity | `/account` | Anyone edits own profile, password; Staff their PIN; sees devices | "Sign out everywhere else" ends other sessions |
+| FR-2 | identity | `/sign-in/pin` | Anyone who set a PIN, already signed in with a password, continues with their 6 digits when their access runs out | Locks after 5 wrong tries; signing in with the password unlocks it |
+| FR-3 | identity | `/account` | Anyone edits own profile, password, PIN; sees devices | "Sign out everywhere else" ends other sessions |
 | FR-4 | identity | `/staff-accounts` | Admin creates, edits, turns off Staff, Coach and Admin accounts | Person is texted a set-password link |
 | FR-5 | identity | `/members/new` | Staff, Admin register a member in 3 steps: details, package, payment | Account number shown; membership active |
 | FR-6 | identity | `/members` | Staff, Admin search by name, contact or account number; filter by status | No result offers Clear filters |
@@ -24,9 +24,9 @@ has stated is here: nothing is invented.
 | FR-11 | billing | `/payments` | Staff, Admin record cash or GCash payments and see today's | Toast; change due shown for cash |
 | FR-12 | billing | `/payments` | Admin cancels a payment with password and reason | Row stays, struck through, with who and why |
 | FR-13 | — | none | Dropped by the owner: no shifts and no cash count. Each payment keeps who received it | — |
-| FR-14 | attendance | `/attend`, `/qr` | Members, guests check in and out by QR form | Checked in, or "Show this screen at the desk"; 11-digit number required |
+| FR-14 | attendance | `/attend`, `/qr` | Members, guests check in and out by QR form | Checked in, or "Show this screen at the desk"; email required, 11-digit number optional |
 | FR-15 | attendance | `/scan` | Members check in and out in the app | Ended membership: sent to the desk |
-| FR-16 | attendance | `/check-in` | Staff, Admin settle the Waiting list, see Done today, check in by name or as walk-in, undo | Staff name saved on each |
+| FR-16 | attendance | `/check-in` | Staff, Admin settle the Waiting list, see Done today, check in by name or as walk-in, undo | Staff name saved on each; a walk-in's email required, number optional |
 | FR-17 | attendance | `/visits` | Members see visits, length, method, month and year totals, longest weekly streak | Open visit shows "No check-out" |
 | FR-18 | attendance | `/dashboard`, `/visits`, `/sign-in` | Peak hours per weekday and how busy it is now | Words, never a head count, to members and public |
 | FR-19 | coaching | `/schedule` | Coach sets weekly times and session length | Clashes with bookings are skipped |
@@ -38,18 +38,20 @@ has stated is here: nothing is invented.
 | FR-25 | messenger | `/settings/messenger` | Admin connects, sets, tests, turns off, disconnects the Page | Disconnecting asks the password |
 | FR-26 | messenger | none | Assistant answers hours, prices, how busy, coaching times, how to sign up; else hands to staff | Always says it is automatic |
 | FR-27 | calculators | `/calculators` | BMI with category; TDEE with BMR; metric or imperial | Says "estimates, not medical advice" |
-| FR-28 | identity | `/calculators` | Save, delete own height and weight | Only when ticked |
+| FR-28 | identity | `/calculators` | Save, delete own height and weight; also saved in `/onboarding` | Only when ticked |
 | FR-29 | reports | `/reports` | Admin sees sales, sales per staff member, and attendance by day or month; CSV | Cancelled payments not counted |
 | FR-30 | reports | `/staff-accounts` | Admin reads who did what and when | Cannot be edited |
+| FR-31 | identity | `/onboarding` | Anyone signed in with no PIN sets one, saves height and weight, chooses a theme, in that order | The PIN can't be skipped: no other signed-in page opens without one. Setting the first PIN asks no password; changing it does. The other steps can be skipped |
 
 ## Business rules
 <!-- open: limits, approvals, states and who moves them. The API enforces every one; the web app shows them -->
 - **Membership:** active, expiring (last 7 days) or expired. Set by the system from the dates.
   End date = start + length − 1 day. A renewal starts today if expired, else the day after the end
 - **Visit:** waiting → checked in → (guest: waiting to leave) → checked out, or closed at closing
-  time. One open visit per contact number. A repeat check-in within 2 hours warns Staff
+  time. One open visit per email. A repeat check-in within 2 hours warns Staff
 - A guest is checked in only after the day pass is paid. An expired member renews or pays a day pass
-- A name that doesn't match its number waits for Staff. The page never says whether a number is a member's
+- The email says who is checking in. A name that doesn't match its email, or a contact number saved for
+  someone else, waits for Staff. The page never says whether an email or number is a member's
 - **Payments** are never deleted. Cancelling reverses the membership it paid for
 - Price changes apply to new purchases. A sold package is hidden, not deleted
 - Changing prices, cancelling payments and disconnecting Facebook ask for the Admin's password
@@ -80,13 +82,13 @@ data: body measurements.
 
 | Entity | What it is, key fields | Relates to | Unique | Visible to | Changed by |
 |--------|------------------------|------------|--------|------------|------------|
-| Member | A user with the member role. Name, contact number, email, birth date, emergency contact name and number, consent | — | Account number `GYM-00000`; contact number | Self, Staff, Admin; a coach sees own clients' name, membership and sessions left | Staff, Admin; self for profile |
-| Guest | Name, contact number, optional email, consent | Visits; the member they became | Contact number | Staff, Admin | Staff, form |
+| Member | A user with the member role. Name, contact number, email, birth date, emergency contact name and number, consent | — | Account number `GYM-00000`; email; contact number | Self, Staff, Admin; a coach sees own clients' name, membership and sessions left | Staff, Admin; self for profile |
+| Guest | Name, email, optional contact number, consent | Visits; the member they became | Email; contact number when given | Staff, Admin | Staff, form |
 | Package | Name, kind (day pass, membership, coaching), length in days or sessions, price, on sale | — | Name | Signed in; on-sale ones public | Admin |
 | Membership | Package, start, end | Member, payment | One at a time per member | Self, Staff, Admin | Staff, Admin |
 | Coaching pack | Package, coach, sessions bought | Member, coach, payment | — | Self, its coach, Staff, Admin | Staff, Admin; coach changed by Admin |
 | Payment | Item, amount, cash or GCash, received by; cancelled by, reason | Member or guest, package | — | Staff, Admin; own | Never edited |
-| Visit | In, out, method (app, QR form, staff), state, handled by | Member or guest | One open per number | Self, Staff, Admin | System, Staff |
+| Visit | In, out, method (app, QR form, staff), state, handled by | Member or guest | One open per email | Self, Staff, Admin | System, Staff |
 | Opening hours | Weekday or holiday, open, close | — | Day | Public | Admin |
 | Availability | Coach, weekday, from, to, length, weekly | Coach | — | Signed in | Own coach |
 | Coaching session | Coach, member, time, type, length, state | Coaching pack | One per coach and time | Coach, member, Staff, Admin | Same |

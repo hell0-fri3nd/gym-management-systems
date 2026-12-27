@@ -250,8 +250,8 @@ TableGroup billing [color: #15803D] {
 Table attendance.guests [headercolor: #7E22CE] {
   id uuid [pk, default: `gen_random_uuid()`]
   name varchar(200) [not null]
-  contact_number varchar(11) [not null, note: '11 digits']
-  email varchar(320) [note: 'Lowercase']
+  email varchar(320) [not null, note: 'Lowercase']
+  contact_number varchar(11) [note: '11 digits, when given']
   consented_at timestamptz [not null, note: 'Agreed to the privacy notice']
   member_user_id uuid [note: 'Id from identity.users, no foreign key. Set when Staff confirm the guest is this member']
   created_at timestamptz [not null, default: `now()`]
@@ -265,6 +265,7 @@ Table attendance.guests [headercolor: #7E22CE] {
   }
 
   indexes {
+    email [unique, name: 'uq_guests_email']
     contact_number [unique, name: 'uq_guests_contact_number']
     member_user_id [name: 'ix_guests_member_user_id']
   }

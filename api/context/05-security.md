@@ -86,11 +86,13 @@ its known addresses. Without that, limits and logs would see one client.
 <!-- open: requirements beyond the above — regulated data, retention, extra roles, external identity provider -->
 - **PIN:** renews access only together with that person's valid refresh token, and never signs anyone
   in by itself. Hashed like a password. After 5 wrong tries in a row, counted from `audit_events`, it
-  is locked for that person until they sign in with their password (FR-2)
+  is locked for that person until they sign in with their password (FR-2). Setting the first PIN needs
+  only the session; changing one needs the password in that request (FR-31)
 - **Password again:** price changes, payment cancellation and Facebook disconnection check an Admin's
   password in that request, even with a valid token. Rate limited and audited (Business rules)
-- **Attendance page:** the same answer and timing for an unknown number, a guest and a name that
-  doesn't match. Never returns membership or contact details. Limited per phone and address (FR-14)
+- **Attendance page:** the same answer and timing for an unknown email, a guest, a name that
+  doesn't match and a number saved for someone else. Never returns membership or contact details.
+  Limited per email and client address (FR-14)
 - **Visit code:** 256-bit random, stored as a hash, worthless after check-out. It alone allows a
   public check-out (FR-14)
 - **Password links:** signed, never stored, once, 24 hours. The link carries the user's id, when it ends

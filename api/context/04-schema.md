@@ -207,7 +207,7 @@ An id marked * is of another domain, so it has no foreign key.
 | `billing.payments` | Money received (FR-11) | `item_name`, `amount`, `method`, `cancelled_at`, `cancel_reason` | `member_user_id`* or `guest_id`*, `package_id`, `received_by_user_id`*, `cancelled_by_user_id`* |
 | `billing.memberships` | A membership a member bought (FR-9) | `starts_on`, `ends_on`, `cancelled_at`; dates never overlap for one member | `member_user_id`*, `package_id`, `payment_id` unique |
 | `billing.coaching_packs` | Sessions bought, with one coach (FR-20) | `session_count` | `member_user_id`*, `coach_user_id`*, `package_id`, `payment_id` unique |
-| `attendance.guests` | Walk-ins (FR-14) | `name`, `contact_number` unique, `email`, `consented_at` | `member_user_id`*, once they join |
+| `attendance.guests` | Walk-ins (FR-14) | `name`, `email` unique, `contact_number` nullable, unique when given, `consented_at` | `member_user_id`*, once they join |
 | `attendance.opening_hours` | Weekly hours, holidays (FR-26) | `weekday` or `holiday_date`, `opening_time`, `closing_time` | — |
 | `coaching.coach_availabilities` | Open times (FR-19) | `weekday` or `available_date`, `start_time`, `end_time`, `session_minutes` | `coach_user_id`* |
 | `coaching.coaching_sessions` | Reservations (FR-20) | `starts_at`, `ends_at`, `type`, `status`, `cancelled_at`, `is_returned`; times never overlap for one coach | `coaching_pack_id`*, `coach_user_id`* |
@@ -219,8 +219,8 @@ An id marked * is of another domain, so it has no foreign key.
 
 **Visits have no table.** A check-in or check-out is an `audit_events` row with the action
 `visit.request`, `visit.check_in`, `visit.leave_request`, `visit.check_out`, `visit.close` or
-`visit.undo`. `changes` holds `visit_id`, `contact_number`, `method`, `consented_at`, and
-`payment_id` for a day pass. Where a person is now is the last event of their last `visit_id`.
+`visit.undo`. `changes` holds `visit_id`, `email`, `contact_number` when given, `method`,
+`consented_at`, and `payment_id` for a day pass. Where a person is now is the last event of their last `visit_id`.
 
 **Not kept:** shifts and cash counts. Totals per person come from `payments.received_by_user_id`.
 

@@ -29,7 +29,7 @@ One person can have more than one role, such as a coach who is also a member.
 <!-- open: the most important flow, as numbered steps — who acts, on which screen, what the system does, and what happens when a step is rejected, cancelled or late -->
 1. **Register:** Staff enter the member's details, choose a package and start date, and record the
    payment. The membership becomes active and the member is texted a link to set a password
-2. **Check in:** the person scans the front desk QR and sends contact number, name and consent, or
+2. **Check in:** the person scans the front desk QR and sends email, name, consent and, if they want, contact number, or
    scans it inside the member app
 3. **Active member, name matches:** checked in at once. **Anyone else:** told to show their screen
    at the desk, and placed in the Waiting list
@@ -46,7 +46,8 @@ Routes are proposed; the designs name screens, not URLs. *No design* means no fi
 | Route | Who | Primary action |
 |-------|-----|----------------|
 | `/sign-in` | Everyone | Sign in |
-| `/sign-in/pin` | Staff already signed in on this device | Enter PIN to continue |
+| `/sign-in/pin` | Anyone with a PIN, already signed in on this device | Enter PIN to continue |
+| `/onboarding` (*no design*) | All signed in with no PIN set | Set PIN |
 | `/forgot-password`, `/set-password` (*no design*) | Account holders with a link | Save password |
 | `/qr` | Public, front desk screen | Show the gym's QR |
 | `/attend` | Public, phone | Check in / Check out |
@@ -77,6 +78,7 @@ Routes are proposed; the designs name screens, not URLs. *No design* means no fi
 - Messenger assistant for common questions, with handover to staff
 - Member app in the browser; coaching availability and reservations
 - Accounts, roles and an activity log
+- Onboarding: PIN (required), height and weight, theme. The last two can be skipped
 - BMI and TDEE calculators
 
 ## Out of scope
@@ -94,7 +96,7 @@ Routes are proposed; the designs name screens, not URLs. *No design* means no fi
 
 | Domain in `api/` | Pages in `web/` | Responsible for |
 |------------------|-----------------------|-----------------|
-| `identity` | `/sign-in`, `/account`, `/staff-accounts`, `/members` | Accounts, roles, passwords, PINs, own profile, member profiles, account numbers, saved height and weight |
+| `identity` | `/sign-in`, `/onboarding`, `/account`, `/staff-accounts`, `/members` | Accounts, roles, passwords, PINs, own profile, member profiles, account numbers, saved height and weight |
 | `billing` | `/packages`, `/payments`, `/members/[id]/renew` | Packages, payments, cancellations, memberships, status, renewal list, coaching packs |
 | `attendance` | `/check-in`, `/scan`, `/visits`, `/attend`, `/qr` | Visits, waiting list, guests, QR and public pages, opening hours, peak hours |
 | `coaching` | `/coaching`, `/schedule` | Availability, sessions, clients |

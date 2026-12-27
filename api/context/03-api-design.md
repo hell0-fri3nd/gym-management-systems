@@ -112,7 +112,7 @@ A new resource inside a domain:
 | Method | Path | Takes | Returns |
 |--------|------|-------|---------|
 | `POST` | `/api/v1/auth/sign-in` | `identifier`, `password` | `200` with both tokens and their expiry; `401` `invalid_credentials` |
-| `POST` | `/api/v1/auth/refresh` | `refresh_token` | `200` with a new access token and its expiry; `401` `invalid_refresh_token`, or `pin_required` for Staff with a PIN |
+| `POST` | `/api/v1/auth/refresh` | `refresh_token` | `200` with a new access token and its expiry; `401` `invalid_refresh_token`, or `pin_required` for an account with a PIN |
 | `POST` | `/api/v1/auth/refresh/pin` | `refresh_token`, `pin` | The same `200`; `401` `invalid_refresh_token`, `invalid_pin`, or `pin_locked` after 5 wrong tries |
 | `POST` | `/api/v1/auth/sign-out` | `refresh_token` | `204`, also when the token is not valid. Records the sign-out; the web app deletes the cookies |
 | `GET` | `/api/v1/auth/me` | the access token | `200` with the user's id, email, name and roles |
@@ -129,7 +129,7 @@ Paths are under `/api/v1`. "Signed in" is every role; "own" is enforced by the s
 | Method | Path | Does | Allowed roles |
 |--------|------|------|---------------|
 | `POST` | `/auth/password-links`, `/auth/password` | Send a link; set a password with it (FR-1) | Public |
-| `PATCH` | `/users/me`, `/users/me/password`, `/users/me/pin` | Own profile; a password change returns a new token pair (FR-3) | Signed in; PIN Staff |
+| `PATCH` | `/users/me`, `/users/me/password`, `/users/me/pin` | Own profile; a password change returns a new token pair (FR-3, FR-31) | Signed in |
 | `GET` `DELETE` | `/users/me/sessions` | Where the person signed in, from `audit_events`; sign out everywhere else, which returns a new token pair (FR-3) | Signed in |
 | `GET` `POST` `PATCH` | `/users`, `/users/{id}` | Accounts, roles, a coach's specialty, turn off, reset PIN (FR-4) | Admin |
 | `GET` `POST` | `/members` | Search; register with package and payment (FR-5, FR-6) | Staff, Admin |

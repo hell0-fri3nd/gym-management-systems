@@ -9,11 +9,11 @@ see [AGENTS.md](../../AGENTS.md).
 <!-- open: numbered steps with the exact commands — package manager and Python version, dependencies, the order to write core/, environment file, local database, migrations, running in development and production, the checks before a change is done -->
 1. Install Python 3.12+ and Poetry 2.2+; `poetry install` from `pyproject.toml`, commit `poetry.lock`. Add a library with `poetry add`
 2. Write `core/`: `config`, `models`, `database`, `exceptions`, `errors`, `security`, `audit`, `pagination`
-3. Copy the root `.env.example` to `.env`, one file for the database and the API. Create `JWT_SECRET` with `openssl rand -hex 32`, one per environment, never committed
+3. Copy the root `.env.example` to `.env`, one file for the database, the API and the web app. Create `JWT_SECRET` with `openssl rand -hex 32`, one per environment, never committed
 4. `docker compose up -d` for PostgreSQL (default)
 5. `poetry run alembic upgrade head`. A new revision: `poetry run alembic revision --autogenerate -m "<what changes>"`
-6. Create the first Admin with a command that asks for the password (default)
-7. `poetry run fastapi dev app/main.py`; in production `poetry run fastapi run app/main.py`
+6. Step 5 creates the first Admin from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`, when no account has that email. Left empty, create one with `poetry run python -m app.identity.create_admin`, which asks for the password
+7. `poetry run uvicorn app.main:app --reload --port 4816`; in production `uvicorn app.main:app --host 0.0.0.0 --port 8000`
 8. Before a change is done: `poetry run ruff format`, `poetry run ruff check`, `poetry run pytest`
 
 ## Project-specific decisions
@@ -23,7 +23,7 @@ see [AGENTS.md](../../AGENTS.md).
 | Sign-in | `/auth/sign-in` takes `identifier` (email or contact number) in place of `email` | FR-1 |
 | Token signing | HS256 with one secret, `JWT_SECRET`. Only the API signs and checks tokens. Changing it signs everyone out | Owner's decision: simple to generate |
 | Refresh token | A signed JWT, kept only in the web app's `HttpOnly` cookie. No `refresh_tokens` table, so one session cannot be ended by itself | Owner's decision |
-| PIN | Renews the access token of Staff already signed in. It never signs anyone in by itself | FR-2 |
+| PIN | Any role may set one. Renews the access token of someone already signed in. It never signs anyone in by itself | FR-2, FR-31 |
 | Database schemas | One PostgreSQL schema per domain: `identity.users`. No foreign key crosses a domain; the service asks the other domain's service whether an id exists | Owner's decision |
 | Members | Columns on `identity.users`, not a table. A member's id is the user's id | Owner's decision, for now |
 | Visits | No table: worked out from `visit.*` events in `audit_events`. A visit's id is the `visit_id` in `changes` | Owner's decision |
@@ -204,7 +204,7 @@ browser ─(httpOnly cookies)─▶ web ─(Authorization: Bearer)─▶ API
   itself stays the same until it expires, so the user signs in again after 7 days
 - **A refresh token is refused** when the account is turned off, or when it was issued before
   the user's `password_changed_at` or `sessions_ended_at`. Compare in whole seconds, as `iat` does
-- **PIN:** Staff who have a PIN cannot refresh silently: `/auth/refresh` answers `401`
+- **PIN:** whoever has a PIN cannot refresh silently: `/auth/refresh` answers `401`
   `pin_required`, and `/auth/refresh/pin` takes the refresh token and the PIN together. Everyone
   else refreshes silently
 - **Sign-out** deletes the web app's cookies. The API only records it: a copied refresh token

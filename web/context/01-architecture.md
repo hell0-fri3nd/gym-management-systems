@@ -14,7 +14,7 @@ see [AGENTS.md](../../AGENTS.md).
 1. Current Node LTS with npm; `npm install` from the committed `package-lock.json` (default)
 2. The app was created with `create-next-app`. Add `npx shadcn@latest init`, then the components in
    `docs/ui-ux/Components/Components, what is used.png`
-3. Copy `.env.example` to `.env.local`; set `API_URL` to the local API (default)
+3. Set `API_URL` in the root `.env`, the one file for the database, the API and the web app
 4. Start the API, then `npm run dev`. In production `npm run build`, then `npm start`
 5. Before a change is done: `npm run lint` and `npx next typegen && npx tsc --noEmit`
 
@@ -23,8 +23,9 @@ see [AGENTS.md](../../AGENTS.md).
 | Concern | Decision | Reason |
 |---------|----------|--------|
 | Public pages | `/qr`, `/attend`, `/sign-in` and the password pages need no session | FR-14 |
-| Visit code | `/attend` keeps it in an `HttpOnly` cookie, deleted at check-out; no name or number | FR-14 |
-| PIN | `/sign-in/pin` renews the access of Staff already signed in on this device. Without a refresh cookie it redirects to `/sign-in` | FR-2 |
+| Visit code | `/attend` keeps it in an `HttpOnly` cookie, deleted at check-out; no name, email or number | FR-14 |
+| PIN | `/sign-in/pin` renews the access of anyone with a PIN, already signed in on this device. Without a refresh cookie it redirects to `/sign-in` | FR-2 |
+| Onboarding | The sign-in action and the portal layout send an account without a PIN to `/onboarding?step=`; after sign-in it ends at the page asked for. The PIN can't be skipped, the other steps can | FR-31 |
 | Live updates | `router.refresh()` on a timer: `/attend` while waiting, `/check-in` | FR-14, FR-16 |
 | Speed | `/attend` ships minimal client code: 2 seconds on mobile data | Non-functional |
 | Camera | `Permissions-Policy: camera=(self)`, for `/scan` | FR-15 |
@@ -59,7 +60,6 @@ above with the reason, in the same change that introduces it.
 ```
 web/
 ├── context/                    # these context documents
-├── .env.example                # every variable, no values
 ├── next.config.ts              # security headers
 ├── proxy.ts                    # refreshes the tokens, sets the Content-Security-Policy
 ├── app/
@@ -77,7 +77,7 @@ web/
 │       │       ├── error.tsx   # plain cause + an action
 │       │       ├── _components/ # components only this page uses — not a route
 │       │       └── _lib/       # helpers only this page uses — not a route
-│       └── onboarding/         # only if the product gets one: signed in, no app shell
+│       └── onboarding/         # after sign-in without a PIN: signed in, no app shell
 ├── actions/                    # Server Actions, <resource>.ts; auth.ts: sign in, sign out
 ├── data/                       # server only: the one place that calls the API
 │   ├── api-client.ts           # apiFetch(): base URL, token, request id, errors, zod parsing
@@ -177,7 +177,9 @@ These cookies are the only place the refresh token is kept: the API stores nothi
 - Environment variables are read once in `lib/env.ts` and parsed with zod. Nothing else reads
   `process.env`
 - `API_URL` is server only. Nothing about the API, and no secret, starts with `NEXT_PUBLIC_`
-- Local values live in `.env.local`. `.env*` is gitignored except `.env.example`
+- Local values live in the root `.env`, listed in the root `.env.example`. `lib/env.ts` takes only
+  `API_URL` from it: the file also holds `JWT_SECRET` and the database password, which never reach
+  this app. A real environment variable wins over the file
 
 ## 8. Security
 
