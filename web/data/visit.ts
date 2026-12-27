@@ -112,7 +112,7 @@ const SAMPLE_SCAN_RESULTS: ScanResult[] = [
 const SAMPLE_ATTEND: AttendSample = {
   date: SAMPLE_TODAY,
   full_name: 'Juan dela Cruz',
-  desk_contact_number: '09175550199',
+  desk_email: 'juan@example.com',
   day_pass_price: '150.00',
   desk_check_in_sent_at: toDateTime(SAMPLE_TODAY, '18:50'),
   checked_in_at: toDateTime(SAMPLE_TODAY, '18:51'),

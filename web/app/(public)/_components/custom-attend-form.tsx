@@ -10,10 +10,10 @@ import { formatLongDate } from '@/lib/format';
 type CustomAttendFormProps = {
   date: string;
   shouldFocus: boolean;
-  onCheckIn: (contactNumber: string, name: string) => void;
+  onCheckIn: (email: string, name: string) => void;
 };
 
-const FIELD_ORDER = ['contact_number', 'full_name', 'has_consent'] as const;
+const FIELD_ORDER = ['email', 'full_name', 'contact_number', 'has_consent'] as const;
 
 const parseForm = async (form: HTMLFormElement) => {
   const values = Object.fromEntries(new FormData(form));
@@ -44,7 +44,7 @@ const CustomAttendForm = ({ date, shouldFocus, onCheckIn }: CustomAttendFormProp
       setErrors(nextErrors);
 
       if (data) {
-        onCheckIn(data.contact_number, data.full_name);
+        onCheckIn(data.email, data.full_name);
         return;
       }
 
@@ -71,16 +71,14 @@ const CustomAttendForm = ({ date, shouldFocus, onCheckIn }: CustomAttendFormProp
         <p className="text-sm text-muted-foreground">{formatLongDate(date)}</p>
       </div>
       <form method="post" noValidate onSubmit={handleSubmit} onChange={handleChange} className="flex flex-col gap-5">
-        <CustomField
-          id="contact_number"
-          label="Contact number"
-          hint="Members, use the number on your account."
-          error={errors.contact_number}
-        >
-          <Input name="contact_number" type="tel" inputMode="numeric" autoComplete="tel" autoFocus={shouldFocus} />
+        <CustomField id="email" label="Email" hint="Members, use the email on your account." error={errors.email}>
+          <Input name="email" type="email" autoComplete="email" autoCapitalize="none" autoFocus={shouldFocus} />
         </CustomField>
         <CustomField id="full_name" label="Full name" error={errors.full_name}>
           <Input name="full_name" autoComplete="name" />
+        </CustomField>
+        <CustomField id="contact_number" label="Contact number (optional)" error={errors.contact_number}>
+          <Input name="contact_number" type="tel" inputMode="numeric" autoComplete="tel" />
         </CustomField>
         <div className="flex flex-col gap-2">
           <div className="flex items-start gap-3">

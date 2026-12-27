@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 
-import { formatPhone } from '@/lib/format';
 import type { AttendSample } from '@/types/visit';
 
 import CustomAttendForm from './custom-attend-form';
@@ -30,12 +29,12 @@ const CustomAttendFlow = ({ sample }: CustomAttendFlowProps) => {
   const [hasDeskStop, setHasDeskStop] = useState(false);
   const [hasReset, setHasReset] = useState(false);
 
-  const handleCheckIn = (contactNumber: string, fullName: string) => {
-    const isDeskNumber = contactNumber === sample.desk_contact_number;
+  const handleCheckIn = (email: string, fullName: string) => {
+    const isDeskEmail = email === sample.desk_email;
 
     setName(fullName);
-    setHasDeskStop(isDeskNumber);
-    setView(isDeskNumber ? 'desk-check-in' : 'checked-in');
+    setHasDeskStop(isDeskEmail);
+    setView(isDeskEmail ? 'desk-check-in' : 'checked-in');
   };
 
   const handleReset = () => {
@@ -59,7 +58,7 @@ const CustomAttendFlow = ({ sample }: CustomAttendFlowProps) => {
       )}
       <CustomVisitPreview<AttendView>
         note="Sample page. Nothing you type is sent or saved."
-        hint={`Enter ${formatPhone(sample.desk_contact_number)} to see the desk screens, any other 11 digits to check in, or fewer digits to see the error.`}
+        hint={`Enter ${sample.desk_email} to see the desk screens, any other email to check in, or an incomplete one to see the error.`}
         options={VIEW_OPTIONS}
         current={view}
         onSelect={setView}

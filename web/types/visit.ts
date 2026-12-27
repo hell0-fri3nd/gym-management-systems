@@ -76,7 +76,7 @@ export const scanResultSchema = z.discriminatedUnion('outcome', [
 export const attendSampleSchema = z.object({
   date: z.iso.date(),
   full_name: z.string(),
-  desk_contact_number: z.string(),
+  desk_email: z.string(),
   day_pass_price: z.string(),
   desk_check_in_sent_at: dateTimeSchema,
   checked_in_at: dateTimeSchema,
@@ -86,11 +86,16 @@ export const attendSampleSchema = z.object({
 });
 
 export const attendFormSchema = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email('Enter your full email, like name@example.com.')),
+  full_name: requiredTextSchema('Enter your full name.'),
   contact_number: z
     .string()
-    .refine((value) => contactNumberSchema.safeParse(value).success, 'Enter all 11 digits, like 0917 555 0145.')
-    .pipe(contactNumberSchema),
-  full_name: requiredTextSchema('Enter your full name.'),
+    .trim()
+    .refine(
+      (value) => value === '' || contactNumberSchema.safeParse(value).success,
+      'Enter all 11 digits, like 0917 555 0145, or leave this empty.',
+    )
+    .transform((value) => (value === '' ? null : contactNumberSchema.parse(value))),
   has_consent: z.literal('on', 'Tick the box to agree before you check in.'),
 });
 
