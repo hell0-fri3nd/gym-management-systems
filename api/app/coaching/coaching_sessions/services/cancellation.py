@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Collection
 from datetime import timedelta
 from typing import Annotated
 from uuid import UUID
@@ -49,11 +50,12 @@ class CancellationService:
             locked = await self.access.lock_for_party(session_id)
         self._apply(locked.row, is_by_coach=locked.is_own_coach)
         read = await self.reads.describe(locked.row)
+        notice_ids: list[UUID] = []
         if locked.is_own_coach and read.member_user_id:
-            await self.notifier.notify(_cancelled_notice(read, read.member_user_id))
+            notice_ids = await self.notifier.queue(_cancelled_notice(read, read.member_user_id))
         await self.session.commit()
-        if locked.is_own_coach:
-            await self._deliver()
+        if notice_ids:
+            await self._deliver(notice_ids)
         return read
 
     def _apply(self, row: CoachingSession, *, is_by_coach: bool) -> None:
@@ -67,10 +69,10 @@ class CancellationService:
         }
         record(self.session, status_entry(ACTION, row.id, changes))
 
-    async def _deliver(self) -> None:
+    async def _deliver(self, notice_ids: Collection[UUID]) -> None:
         # The cancellation is already saved. What was not sent stays pending for the next delivery
         try:
-            await self.notifier.deliver_pending()
+            await self.notifier.deliver(notice_ids)
         except SQLAlchemyError:
             logger.exception("The notice of a cancelled session was not delivered")
 
