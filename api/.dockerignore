@@ -1,0 +1,10 @@
+# Only what the image needs. Secrets and keys never go in
+*
+!pyproject.toml
+!poetry.lock
+!alembic.ini
+!alembic
+!app
+**/__pycache__
+**/.env*
+**/*.pem
