@@ -33,3 +33,7 @@ class GymStatusRead(BaseModel):
     closing_time: time | None
     busyness: Annotated[Busyness | None, Field(description="None while the gym is closed")]
     peak_hours: list[PeakHoursRead]
+    today: Annotated[
+        list[HourRead],
+        Field(description="Today, the open hours and any other with someone in. Level 0 is nobody"),
+    ]

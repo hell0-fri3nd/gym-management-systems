@@ -1,6 +1,6 @@
 from collections import Counter
-from collections.abc import Collection, Iterable, Mapping
-from datetime import timedelta
+from collections.abc import Collection, Iterable, Iterator, Mapping
+from datetime import datetime, timedelta
 
 from app.attendance.opening_hours import DayHours
 from app.attendance.visit_events import Visit
@@ -24,12 +24,10 @@ def average_presence(visits: Iterable[Visit]) -> HourlyAverages:
     for visit in visits:
         if visit.checked_in_at is None:
             continue
-        start = visit.checked_in_at.astimezone(MANILA)
-        end = (visit.checked_out_at or visit.checked_in_at).astimezone(MANILA)
-        hour = start.replace(minute=0, second=0, microsecond=0)
-        while hour <= end:
+        for hour in _hours_between(
+            visit.checked_in_at, visit.checked_out_at or visit.checked_in_at
+        ):
             counts[hour.isoweekday(), hour.hour] += 1
-            hour += timedelta(hours=1)
     return {when: count / WEEKS for when, count in counts.items()}
 
 
@@ -59,6 +57,43 @@ def describe_weekday(
             for hour, average in usual.items()
         ],
     )
+
+
+def describe_today(
+    visits: Iterable[Visit], hours: DayHours | None, averages: HourlyAverages, now: datetime
+) -> list[HourRead]:
+    """Return how busy each hour of today was, on the scale of this weekday's usual hours.
+
+    The open hours, and any before or after them when someone was in.
+    """
+    counts: Counter[int] = Counter()
+    for visit in visits:
+        if visit.checked_in_at is None or not visit.is_counted:
+            continue
+        end = now if visit.is_present else visit.checked_out_at or visit.checked_in_at
+        present = _hours_between(visit.checked_in_at, end)
+        counts.update(hour.hour for hour in present if hour.date() == now.date())
+    seen = [*_open_hours(hours), *counts]
+    shown = range(min(seen), max(seen) + 1) if seen else range(0)
+    usual = max((averages.get((now.isoweekday(), hour), 0.0) for hour in shown), default=0)
+    busiest = usual or max(counts.values(), default=0)
+    return [
+        HourRead(hour=hour, level=_level_of(counts[hour], busiest) if counts[hour] else 0)
+        for hour in shown
+    ]
+
+
+def _level_of(people: int, busiest: float) -> int:
+    # At least 1, so an hour with anyone in never looks empty
+    return min(HIGHEST_LEVEL, max(1, round(HIGHEST_LEVEL * people / busiest)))
+
+
+def _hours_between(starts_at: datetime, ends_at: datetime) -> Iterator[datetime]:
+    end = ends_at.astimezone(MANILA)
+    hour = starts_at.astimezone(MANILA).replace(minute=0, second=0, microsecond=0)
+    while hour <= end:
+        yield hour
+        hour += timedelta(hours=1)
 
 
 def _open_hours(hours: DayHours | None) -> Collection[int]:

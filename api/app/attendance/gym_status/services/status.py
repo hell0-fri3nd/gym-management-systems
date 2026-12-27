@@ -6,7 +6,14 @@ from app.core.clock import at_manila, manila_now, manila_today
 from app.core.database import SessionDep
 
 from ..schemas import GymStatusRead
-from .peak_hours import WEEKS, HourlyAverages, average_presence, describe_now, describe_weekday
+from .peak_hours import (
+    WEEKS,
+    HourlyAverages,
+    average_presence,
+    describe_now,
+    describe_today,
+    describe_weekday,
+)
 
 # The weeks before today no longer change, and anyone may ask often: read them once a day
 _averages_by_day: dict[date, HourlyAverages] = {}
@@ -21,24 +28,24 @@ class GymStatusService:
         self.visits = VisitReader(session)
 
     async def read(self) -> GymStatusRead:
-        """Return today's hours, how busy it is now, and the peak hours of each weekday."""
+        """Return today's hours, how busy it is and was today, and each weekday's peak hours."""
         now = manila_now()
         today = await self.opening_hours.for_day(now.date())
         is_open = _is_open(today)
         averages = await self._read_averages()
         week = await self.opening_hours.for_week()
+        visits = await self.visits.list_recent()
+        present = sum(visit.is_present for visit in visits)
         return GymStatusRead(
             is_open=is_open,
             opening_time=today.opening_time if today else None,
             closing_time=today.closing_time if today else None,
-            busyness=describe_now(await self._count_present(), averages) if is_open else None,
+            busyness=describe_now(present, averages) if is_open else None,
             peak_hours=[
                 describe_weekday(weekday, week.get(weekday), averages) for weekday in range(1, 8)
             ],
+            today=describe_today(visits, today, averages, now),
         )
-
-    async def _count_present(self) -> int:
-        return sum(visit.is_present for visit in await self.visits.list_recent())
 
     async def _read_averages(self) -> HourlyAverages:
         today = manila_today()
