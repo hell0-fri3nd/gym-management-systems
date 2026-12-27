@@ -12,7 +12,6 @@ import {
   House,
   IdCard,
   LayoutDashboard,
-  MessageCircle,
   Store,
   Tag,
   UserRoundCheck,
@@ -84,7 +83,6 @@ const NAV_GROUPS: NavGroup[] = [
       createItem('Packages and prices', '/packages', Tag),
       createItem('Accounts', '/accounts', IdCard),
       createItem('Renewal reminders', '/settings/reminders', BellRing),
-      createItem('Facebook Messenger', '/settings/messenger', MessageCircle),
     ],
   },
   {

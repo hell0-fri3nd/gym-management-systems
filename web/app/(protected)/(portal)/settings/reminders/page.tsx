@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-import CustomSettingsHeader from '@/components/custom/custom-settings-header';
+import CustomPageHeader from '@/components/custom/custom-page-header';
 import { reminderData } from '@/data/reminder';
 import { getGymToday } from '@/lib/clock';
 import { requireRole } from '@/lib/session';
@@ -17,7 +17,7 @@ const RemindersPage = async () => {
 
   return (
     <>
-      <CustomSettingsHeader activeTab="reminders" />
+      <CustomPageHeader title="Renewal reminders" description="Only the Admin sees this." />
       <CustomReminderSettings initialSettings={settings} sample={createSample(name, getGymToday())}>
         <CustomReminderStats stats={{ channels_this_month, failure_reasons_this_month }} />
       </CustomReminderSettings>

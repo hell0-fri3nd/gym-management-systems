@@ -9,8 +9,8 @@ testOpenPages([
   { path: '/reports', heading: 'Reports' },
   { path: '/packages', heading: 'Packages and prices' },
   { path: '/accounts', heading: 'Accounts' },
-  { path: '/settings/reminders', heading: 'Settings' },
-  { path: '/settings/messenger', heading: 'Settings' },
+  { path: '/settings/reminders', heading: 'Renewal reminders' },
+  { path: '/settings/messenger', heading: 'Facebook Messenger' },
   { path: '/calculators', heading: 'Calculators' },
   { path: '/account', heading: 'Your account' },
 ]);

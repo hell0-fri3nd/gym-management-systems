@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-import CustomSettingsHeader from '@/components/custom/custom-settings-header';
+import CustomPageHeader from '@/components/custom/custom-page-header';
 import { messengerData } from '@/data/messenger';
 import { getGymToday } from '@/lib/clock';
 import { requireRole } from '@/lib/session';
@@ -20,7 +20,7 @@ const MessengerPage = async () => {
 
   return (
     <>
-      <CustomSettingsHeader activeTab="messenger" />
+      <CustomPageHeader title="Facebook Messenger" description="Only the Admin sees this." />
       <CustomMessengerManager connection={connection} lastMessageLabel={activity?.lastMessageLabel ?? null}>
         {connection && activity?.waiting && (
           <CustomMessengerWaiting waiting={activity.waiting} pageId={connection.page_id} />
