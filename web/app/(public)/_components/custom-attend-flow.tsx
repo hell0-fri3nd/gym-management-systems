@@ -63,8 +63,13 @@ const CustomAttendFlow = ({ visit, today, qrCode, hasRefusedQr }: CustomAttendFl
   const shownVisit = visit ?? lastVisit;
   const isWaiting = visit?.state === 'waiting' || visit?.state === 'waiting_to_leave';
 
-  if (!shownVisit && !qrCode) return <CustomAttendScan hasRefusedQr={hasRefusedQr} />;
-  if (!shownVisit) return <CustomAttendForm date={today} qrCode={qrCode} shouldFocus={hasReset} />;
+  if (!shownVisit) {
+    return qrCode ? (
+      <CustomAttendForm date={today} qrCode={qrCode} shouldFocus={hasReset} />
+    ) : (
+      <CustomAttendScan hasRefusedQr={hasRefusedQr} />
+    );
+  }
 
   if (!visit && !isPending && shownVisit.state !== 'checked_out') {
     return <CustomAttendEnded visit={shownVisit} onReset={handleReset} />;
