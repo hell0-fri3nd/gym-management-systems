@@ -1,20 +1,22 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Ports
+
+| Service | Port | Run it |
+|---------|------|--------|
+| Web | [3741](http://localhost:3741) | In `web/`: `npm run dev -- --port 3741` |
+| API | [4816](http://localhost:4816/docs) | In `api/`: `poetry run fastapi dev app/main.py --port 4816` |
+| Database | 2123 | `docker compose up -d`, with `POSTGRES_PORT=2123` in `.env` |
+
 ## Getting Started
 
-First, run the development server:
+First, run the development server in `web/`:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm run dev -- --port 3741
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3741](http://localhost:3741) with your browser to see the result.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
