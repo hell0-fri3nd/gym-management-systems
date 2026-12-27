@@ -13,21 +13,21 @@ import CustomActivityPanel from './_components/custom-activity-panel';
 import CustomStaffAccounts from './_components/custom-staff-accounts';
 import { toStaffAccount } from './_lib/staff-accounts';
 
-export const metadata: Metadata = { title: 'Staff accounts' };
+export const metadata: Metadata = { title: 'Accounts' };
 
-const TITLE = 'Staff accounts';
+const TITLE = 'Accounts';
 const DESCRIPTION = 'People who work at the gym and what they can do.';
 
-const StaffAccountsPage = async ({ searchParams }: PageProps<'/staff-accounts'>) => {
-  const user = await requireRole('/staff-accounts');
+const StaffAccountsPage = async ({ searchParams }: PageProps<'/accounts'>) => {
+  const user = await requireRole('/accounts');
   const { tab, q, page, ...filters } = staffAccountsParamsSchema.parse(await searchParams);
   const today = getGymToday();
   const tabs = (
     <CustomLinkTabs
-      label="Staff accounts views"
+      label="Accounts views"
       tabs={[
-        { label: 'Accounts', href: '/staff-accounts', isActive: tab === 'accounts' },
-        { label: 'Activity log', href: '/staff-accounts?tab=activity', isActive: tab === 'activity' },
+        { label: 'Accounts', href: '/accounts', isActive: tab === 'accounts' },
+        { label: 'Activity log', href: '/accounts?tab=activity', isActive: tab === 'activity' },
       ]}
     />
   );
@@ -52,7 +52,7 @@ const StaffAccountsPage = async ({ searchParams }: PageProps<'/staff-accounts'>)
       pager={
         <CustomPager
           label="Account pages"
-          path="/staff-accounts"
+          path="/accounts"
           params={{ q }}
           page={page}
           size={ACCOUNT_PAGE_SIZE}

@@ -82,7 +82,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       createItem('Reports', '/reports', ChartColumn),
       createItem('Packages and prices', '/packages', Tag),
-      createItem('Staff accounts', '/staff-accounts', IdCard),
+      createItem('Accounts', '/accounts', IdCard),
       createItem('Renewal reminders', '/settings/reminders', BellRing),
       createItem('Facebook Messenger', '/settings/messenger', MessageCircle),
     ],

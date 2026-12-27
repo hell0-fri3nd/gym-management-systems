@@ -16,7 +16,7 @@ export const ROUTE_ROLES = {
   '/attendance': FRONT_DESK,
   '/packages': ADMIN,
   '/reports': ADMIN,
-  '/staff-accounts': ADMIN,
+  '/accounts': ADMIN,
   '/settings/reminders': ADMIN,
   '/settings/messenger': ADMIN,
   '/schedule': COACH,

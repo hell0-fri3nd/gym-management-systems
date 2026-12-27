@@ -14,7 +14,7 @@ testRefusedPages([
   '/payments',
   '/packages',
   '/reports',
-  '/staff-accounts',
+  '/accounts',
   '/settings/reminders',
   '/settings/messenger',
   '/schedule',

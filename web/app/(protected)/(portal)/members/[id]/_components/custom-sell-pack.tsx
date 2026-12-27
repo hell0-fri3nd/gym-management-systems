@@ -48,7 +48,7 @@ const CustomSellPack = (props: CustomSellPackProps) => {
           <CustomEmptyState
             icon={UserX}
             title="No active coaches"
-            hint="An Admin adds a coach in Staff accounts. A pack is always with one coach."
+            hint="An Admin adds a coach in Accounts. A pack is always with one coach."
           />
         )}
         {hasPackages && hasCoaches && <CustomSellPackForm {...props} onSold={() => setIsOpen(false)} />}

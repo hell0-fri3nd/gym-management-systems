@@ -7,6 +7,6 @@ type StaffAccountsErrorProps = {
   retry: () => void;
 };
 
-const StaffAccountsError = ({ retry }: StaffAccountsErrorProps) => <CustomErrorState title="Couldn't load staff accounts" onRetry={retry} />;
+const StaffAccountsError = ({ retry }: StaffAccountsErrorProps) => <CustomErrorState title="Couldn't load the accounts" onRetry={retry} />;
 
 export default StaffAccountsError;

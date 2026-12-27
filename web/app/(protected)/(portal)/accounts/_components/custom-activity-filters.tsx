@@ -42,7 +42,7 @@ const CustomActivityFilters = ({ filters, people }: CustomActivityFiltersProps) 
         {ACTIVITY_GROUPS.map((group) => (
           <Button key={group} asChild variant={group === type ? 'default' : 'outline'}>
             <Link
-              href={`/staff-accounts${toQueryString({ tab: 'activity', type: group, actor, outcome, from, to })}`}
+              href={`/accounts${toQueryString({ tab: 'activity', type: group, actor, outcome, from, to })}`}
               scroll={false}
               aria-current={group === type ? 'true' : undefined}
             >
@@ -53,7 +53,7 @@ const CustomActivityFilters = ({ filters, people }: CustomActivityFiltersProps) 
       </nav>
       <Form
         key={[type, actor, outcome, from, to].join()}
-        action="/staff-accounts"
+        action="/accounts"
         role="search"
         className="grid grid-cols-2 items-end gap-3 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]"
       >

@@ -14,7 +14,7 @@ has stated is here: nothing is invented.
 | FR-1 | identity | `/sign-in` | Sign in with email or contact number and password | Wrong details give one plain message |
 | FR-2 | identity | `/sign-in/pin` | Anyone who set a PIN, already signed in with a password, continues with their 6 digits when their access runs out | Locks after 5 wrong tries; signing in with the password unlocks it |
 | FR-3 | identity | `/account` | Anyone edits own profile, password, PIN; sees devices | "Sign out everywhere else" ends other sessions |
-| FR-4 | identity | `/staff-accounts` | Admin creates, edits, turns off Staff, Coach and Admin accounts | Person is texted a set-password link |
+| FR-4 | identity | `/accounts` | Admin creates, edits, turns off Staff, Coach and Admin accounts | Person is texted a set-password link |
 | FR-5 | identity | `/members/new` | Staff, Admin register a member in 3 steps: details, package, payment | Account number shown; membership active |
 | FR-6 | identity | `/members` | Staff, Admin search by name, contact or account number; filter by status | No result offers Clear filters |
 | FR-7 | identity | `/members/[id]` | Staff, Admin view and edit a profile, its visits and payments | Change saved with the editor's name |
@@ -40,7 +40,7 @@ has stated is here: nothing is invented.
 | FR-27 | calculators | `/calculators` | BMI with category; TDEE with BMR; metric or imperial | Says "estimates, not medical advice" |
 | FR-28 | identity | `/calculators` | Save, delete own height and weight; also saved in `/onboarding` | Only when ticked |
 | FR-29 | reports | `/reports` | Admin sees sales, sales per staff member, and attendance by day or month; CSV | Cancelled payments not counted |
-| FR-30 | reports | `/staff-accounts` | Admin reads who did what and when | Cannot be edited |
+| FR-30 | reports | `/accounts` | Admin reads who did what and when | Cannot be edited |
 | FR-31 | identity | `/onboarding` | Anyone signed in with no PIN sets one, saves height and weight, chooses a theme, in that order | The PIN can't be skipped: no other signed-in page opens without one. Setting the first PIN asks no password; changing it does. The other steps can be skipped |
 
 ## Business rules

@@ -64,7 +64,7 @@ test('the links open the page they name', async ({ page }) => {
     { name: 'Review cancelled payments', url: /\/payments$/ },
     { name: 'View memberships due for renewal', url: /\/members\?status=expiring$/ },
     { name: 'Packages and prices', url: /\/packages$/ },
-    { name: 'Manage', url: /\/staff-accounts$/ },
+    { name: 'Manage', url: /\/accounts$/ },
   ];
 
   for (const { name, url } of links) {

@@ -8,7 +8,7 @@ type CustomAccountSearchProps = {
 };
 
 const CustomAccountSearch = ({ query }: CustomAccountSearchProps) => (
-  <Form action="/staff-accounts" role="search" className="relative w-full lg:max-w-80">
+  <Form action="/accounts" role="search" className="relative w-full lg:max-w-80">
     <Search
       aria-hidden="true"
       className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground"

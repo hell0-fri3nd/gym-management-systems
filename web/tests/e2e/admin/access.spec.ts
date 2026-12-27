@@ -8,7 +8,7 @@ testOpenPages([
   { path: '/payments', heading: 'Payments' },
   { path: '/reports', heading: 'Reports' },
   { path: '/packages', heading: 'Packages and prices' },
-  { path: '/staff-accounts', heading: 'Staff accounts' },
+  { path: '/accounts', heading: 'Accounts' },
   { path: '/settings/reminders', heading: 'Settings' },
   { path: '/settings/messenger', heading: 'Settings' },
   { path: '/calculators', heading: 'Calculators' },

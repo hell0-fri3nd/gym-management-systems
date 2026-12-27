@@ -22,7 +22,7 @@ const CustomActivityLog = ({ entries }: CustomActivityLogProps) => (
         hint="Try another person, result or day."
         action={
           <Button asChild variant="secondary">
-            <Link href="/staff-accounts?tab=activity">Clear filters</Link>
+            <Link href="/accounts?tab=activity">Clear filters</Link>
           </Button>
         }
       />

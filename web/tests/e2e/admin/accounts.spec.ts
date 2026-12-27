@@ -22,7 +22,7 @@ const findAccounts = async (text: string) =>
   (await callApi('admin', `/users?search=${encodeURIComponent(text)}`, accountsSchema)).items;
 
 const search = async (page: Page, text: string) => {
-  await page.goto('/staff-accounts');
+  await page.goto('/accounts');
   await page.getByLabel('Search a name or contact number').fill(text);
   await page.getByLabel('Search a name or contact number').press('Enter');
   await expect(page).toHaveURL(/[?&]q=/);
@@ -40,7 +40,7 @@ test('an account is created, found, edited, turned off, and written in the activ
   const person = createTestPerson('Coach');
   const newName = `${person.name} Edited`;
 
-  await page.goto('/staff-accounts');
+  await page.goto('/accounts');
   await page.getByRole('button', { name: 'Add account' }).click();
   await fillPerson(page, person);
   await page.getByRole('checkbox', { name: /^Staff/ }).uncheck();
@@ -108,7 +108,7 @@ test('an account is created, found, edited, turned off, and written in the activ
 });
 
 test('an account needs a full contact number and a role, and keeps what was typed', async ({ page }) => {
-  await page.goto('/staff-accounts');
+  await page.goto('/accounts');
   await page.getByRole('button', { name: 'Add account' }).click();
   await page.getByLabel('Full name').fill('Test Not Saved');
   await page.getByLabel('Contact number', { exact: true }).fill('0917');
@@ -127,7 +127,7 @@ test('a contact number of another account is refused by the API', async ({ page 
   const person = createTestPerson('Refused');
   const me = await callApi('admin', '/users/me', profileSchema);
 
-  await page.goto('/staff-accounts');
+  await page.goto('/accounts');
   await page.getByRole('button', { name: 'Add account' }).click();
   await fillPerson(page, { ...person, contactNumber: me.contact_number });
   await page.getByRole('button', { name: 'Create account' }).click();
@@ -156,7 +156,7 @@ test('a search with no result says so', async ({ page }) => {
 });
 
 test('the activity log pages, filters by day, and refuses days in the wrong order', async ({ page }) => {
-  await page.goto('/staff-accounts?tab=activity');
+  await page.goto('/accounts?tab=activity');
   await page.getByRole('link', { name: 'Next' }).click();
   await expect(page.getByText(/^Page 2 of \d+$/)).toBeVisible();
 

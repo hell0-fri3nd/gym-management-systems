@@ -29,7 +29,7 @@ const CustomActivityPanel = async ({ filters, today }: CustomActivityPanelProps)
           <CustomActivityLog entries={activity.items.map((event) => toActivityRow(event, today))} />
           <CustomPager
             label="Activity pages"
-            path="/staff-accounts"
+            path="/accounts"
             params={{ tab: 'activity', ...params }}
             page={page}
             size={ACCOUNT_PAGE_SIZE}

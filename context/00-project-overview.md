@@ -59,7 +59,7 @@ Routes are proposed; the designs name screens, not URLs. *No design* means no fi
 | `/attendance` (*no design*) | Staff, Admin | Review visits |
 | `/packages` | Admin | Add package |
 | `/reports` | Admin | Download CSV |
-| `/staff-accounts` | Admin | Add account; tab: activity log |
+| `/accounts` | Admin | Add account; tab: activity log |
 | `/settings/reminders`, `/settings/messenger` | Admin | Save changes / Turn on the bot |
 | `/schedule` | Coach | Set available times |
 | `/clients` (*no design*) | Coach | Open a client |
@@ -96,7 +96,7 @@ Routes are proposed; the designs name screens, not URLs. *No design* means no fi
 
 | Domain in `api/` | Pages in `web/` | Responsible for |
 |------------------|-----------------------|-----------------|
-| `identity` | `/sign-in`, `/onboarding`, `/account`, `/staff-accounts`, `/members` | Accounts, roles, passwords, PINs, own profile, member profiles, account numbers, saved height and weight |
+| `identity` | `/sign-in`, `/onboarding`, `/account`, `/accounts`, `/members` | Accounts, roles, passwords, PINs, own profile, member profiles, account numbers, saved height and weight |
 | `billing` | `/packages`, `/payments`, `/members/[id]/renew` | Packages, payments, cancellations, memberships, status, renewal list, coaching packs |
 | `attendance` | `/check-in`, `/scan`, `/visits`, `/attend`, `/qr` | Visits, waiting list, guests, QR and public pages, opening hours, peak hours |
 | `coaching` | `/coaching`, `/schedule` | Availability, sessions, clients |

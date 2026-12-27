@@ -55,7 +55,7 @@ const CustomChangeCoach = ({ pack, coaches }: CustomChangeCoachProps) => {
           <CustomEmptyState
             icon={UserX}
             title="No other active coaches"
-            hint="Add a coach in Staff accounts, then change it here."
+            hint="Add a coach in Accounts, then change it here."
           />
         )}
       </DialogContent>

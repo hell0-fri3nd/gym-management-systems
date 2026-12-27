@@ -10,7 +10,7 @@ import { getFieldErrors } from '@/lib/validation';
 import { accountInputSchema } from '@/types/account';
 import type { ActionFailure, ActionResult } from '@/types/action';
 
-const PATH = '/staff-accounts';
+const PATH = '/accounts';
 const CHECK_DETAILS = 'Check the details, then try again.';
 
 const ACCOUNT_MESSAGES = {

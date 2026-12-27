@@ -69,8 +69,8 @@ const CustomAdminDashboard = ({ dashboard }: CustomAdminDashboardProps) => {
               </ul>
             </CustomSection>
             <CustomSection
-              title="Staff accounts"
-              action={<CustomSectionLink href="/staff-accounts">Manage</CustomSectionLink>}
+              title="Accounts"
+              action={<CustomSectionLink href="/accounts">Manage</CustomSectionLink>}
               className="max-md:order-4"
             >
               <CustomStaffAccounts accounts={dashboard.staff_accounts} today={today} />
