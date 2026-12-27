@@ -3,10 +3,10 @@ from typing import Annotated
 
 from fastapi import Depends
 
-from app.billing.coaching_packs import CoachingPackSummary
+from app.billing.coaching_packs import CoachingPackDirectory, CoachingPackSummary
 from app.billing.memberships import MembershipDirectory
 from app.coaching.coaches import OpenSlot, SlotDirectory
-from app.coaching.coaching_sessions import SessionUsage
+from app.coaching.coaching_sessions import BookedTimes, SessionUsage
 from app.core.clock import MANILA
 from app.core.exceptions import ConflictError
 
@@ -21,16 +21,22 @@ class BookingRules:
         usage: Annotated[SessionUsage, Depends()],
         memberships: Annotated[MembershipDirectory, Depends()],
         slots: Annotated[SlotDirectory, Depends()],
+        packs: Annotated[CoachingPackDirectory, Depends()],
+        booked: Annotated[BookedTimes, Depends()],
     ) -> None:
         self.usage = usage
         self.memberships = memberships
         self.slots = slots
+        self.packs = packs
+        self.booked = booked
 
     async def check(self, pack: CoachingPackSummary, body: SessionCreate) -> OpenSlot:
         """Return the open time to book. Raises `ConflictError` for the first broken rule."""
         await self._check_pack(pack, body)
         await self._check_membership(pack, body.starts_at)
-        return await self._find_slot(pack, body.starts_at)
+        slot = await self._find_slot(pack, body.starts_at)
+        await self._check_member_is_free(pack, slot)
+        return slot
 
     async def _check_pack(self, pack: CoachingPackSummary, body: SessionCreate) -> None:
         if pack.is_cancelled:
@@ -57,3 +63,11 @@ class BookingRules:
         if slot.is_taken:
             raise ConflictError("slot_taken", "Someone already took this time.")
         return slot
+
+    async def _check_member_is_free(self, pack: CoachingPackSummary, slot: OpenSlot) -> None:
+        await self.booked.lock_member(pack.member_user_id)
+        packs = await self.packs.list_for_member(pack.member_user_id)
+        if await self.booked.has_overlap([p.id for p in packs], slot.starts_at, slot.ends_at):
+            raise ConflictError(
+                "member_already_booked", "This member already has a session at this time."
+            )
