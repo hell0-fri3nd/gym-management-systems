@@ -1,26 +1,177 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Gym Management System
 
-## Ports
+[![CI](https://github.com/hell0-fri3nd/gym-management-systems/actions/workflows/ci.yml/badge.svg)](https://github.com/hell0-fri3nd/gym-management-systems/actions/workflows/ci.yml)
 
-| Service | Port | Run it |
-|---------|------|--------|
-| Web | [3741](http://localhost:3741) | In `web/`: `npm run dev -- --port 3741` |
-| API | [4816](http://localhost:4816/docs) | In `api/`: `poetry run uvicorn app.main:app --reload --port 4816 --timeout-graceful-shutdown 3` |
-| Database | 2123 | `docker compose up -d`, with `POSTGRES_PORT=2123` in `.env` |
+A web system for one gym to manage its members, memberships, payments and attendance in one place.
+Staff see whose membership is due and renew it at the desk, and people check in by scanning the
+gym's QR code with their phone.
 
-## Getting Started
+![Staff dashboard with today's check-ins, memberships due for renewal, peak hours and payments](docs/ui-ux/Dashboard/Staff%20dashboard,%20light,%20desktop%201280.png)
 
-First, run the development server in `web/`:
+## Contents
+
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [Tech stack](#tech-stack)
+- [Getting started](#getting-started)
+- [Project structure](#project-structure)
+- [Lint](#lint)
+- [Tests](#tests)
+- [CI](#ci)
+- [Known limitations](#known-limitations)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
+
+## Features
+
+- **Members and memberships:** register, find and renew members, and see who is expiring or expired
+- **Payments:** record cash and GCash at the desk, with daily totals per staff member
+- **Attendance:** check in and out by QR code or by name, with a waiting list for unpaid visits
+- **Peak hours:** how busy the gym is now, and when it is usually busiest
+- **Coaching:** coaches set their available times, and members reserve sessions
+- **Reports:** sales and attendance with CSV download, and an activity log
+- **Calculators:** BMI and TDEE
+
+| Role | What they do |
+|------|--------------|
+| Admin | Everything Staff do, plus packages and prices, accounts, reports and settings |
+| Staff | Register and renew members, record payments, check people in and out |
+| Coach | Manage their own schedule, sessions and clients |
+| Member | See their membership and visits, and reserve coaching |
+| Guest | Check in on the public attendance page, with no account |
+
+## Screenshots
+
+These are the product designs, with sample data. The running app can differ in small details. More
+are in [docs/ui-ux/](docs/ui-ux/).
+
+| Admin dashboard | Check-in at the desk |
+|:---:|:---:|
+| ![Admin dashboard with sales, active members and staff accounts](docs/ui-ux/Dashboard/Admin%20dashboard,%20light,%20desktop%201280.png) | ![Check-in screen with the list of people waiting for staff](docs/ui-ux/Staff/Check-in,%20waiting%20for%20approval.png) |
+| **Coach schedule** | **Dark theme** |
+| ![Coach's week with booked and open times](docs/ui-ux/Coach/Schedule,%20week.png) | ![Staff dashboard in the dark theme](docs/ui-ux/Dashboard/Staff%20dashboard,%20dark,%20desktop%201280.png) |
+
+<details>
+<summary>On a phone</summary>
+
+| Reserve coaching | Visits | Sign in |
+|:---:|:---:|:---:|
+| <img src="docs/ui-ux/Member/Coaching,%20book%20a%20session,%20mobile%20390.png" alt="Member choosing a coach, day and time" width="240"> | <img src="docs/ui-ux/Member/Attendance,%20my%20visits,%20mobile%20390.png" alt="Member's list of visits" width="240"> | <img src="docs/ui-ux/Login/Login,%20light,%20mobile%20390.png" alt="Sign-in page" width="240"> |
+
+</details>
+
+## Tech stack
+
+| Part | Built with |
+|------|------------|
+| Web | Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui |
+| API | Python, FastAPI, SQLAlchemy, Alembic, Pydantic |
+| Database | PostgreSQL 18 |
+| Tests and CI | Playwright, GitHub Actions |
+
+```
+browser ─▶ web/ (Next.js) ─▶ api/ (FastAPI) ─▶ PostgreSQL
+           httpOnly cookies   issues and checks
+           hold the tokens    the tokens
+```
+
+## Getting started
+
+### You need
+
+- [Docker](https://docs.docker.com/get-started/get-docker/), for the database
+- [Python](https://www.python.org/downloads/) 3.12 or later and [Poetry](https://python-poetry.org/docs/#installation) 2. CI uses Python 3.13
+- [Node.js](https://nodejs.org/) 20.9 or later, with npm. CI uses Node.js 24
+
+### 1. Get the code
 
 ```bash
+git clone https://github.com/hell0-fri3nd/gym-management-systems.git
+cd gym-management-systems
+```
+
+### 2. Fill in `.env`
+
+Copy [.env.example](.env.example) to `.env`. The database, the API and the web app all read this
+one file.
+
+```bash
+cp .env.example .env
+```
+
+| Variable | Value for local development |
+|----------|-----------------------------|
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Your choice |
+| `POSTGRES_PORT` | `2123` |
+| `ENVIRONMENT` | `development` |
+| `JWT_ISSUER`, `JWT_AUDIENCE` | Any name, such as `gym-management-api` and `gym-management-web` |
+| `JWT_SECRET`, `PASSWORD_LINK_SECRET` | A different one for each, from `openssl rand -hex 32` |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Your first Admin. The password needs at least 12 characters, in single quotes |
+| `WEB_URL` | `http://localhost:3741` |
+| `API_URL` | `http://localhost:4816` |
+
+Leave `DATABASE_URL` as it is, unless the database password has special characters: URL-encode them
+there. The Facebook values can stay empty.
+
+### 3. Start the database
+
+From the root of the repository:
+
+```bash
+docker compose up -d
+```
+
+### 4. Start the API
+
+In a new terminal, from the root:
+
+```bash
+cd api
+poetry install
+poetry run alembic upgrade head
+poetry run uvicorn app.main:app --reload --port 4816 --timeout-graceful-shutdown 3
+```
+
+### 5. Start the web app
+
+In another terminal, from the root:
+
+```bash
+cd web
+npm install
 npm run dev -- --port 3741
 ```
 
-Open [http://localhost:3741](http://localhost:3741) with your browser to see the result.
+Open [localhost:3741](http://localhost:3741) and sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`. The
+first sign-in asks you to set a 6-digit PIN.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Service | Address |
+|---------|---------|
+| Web | [localhost:3741](http://localhost:3741) |
+| API reference | [localhost:4816/docs](http://localhost:4816/docs), in development only |
+| Database | `localhost:2123` |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Sample accounts
+
+To try the other roles, run this in `api/`. It asks for one password for all four accounts and a PIN
+for Staff, and works in development only.
+
+```bash
+poetry run python -m app.identity.seed_accounts
+```
+
+It creates `admin@example.com`, `staff@example.com`, `coach@example.com` and `member@example.com`.
+
+## Project structure
+
+```
+api/       FastAPI: business rules, permissions, tokens and the database
+web/       Next.js: the screens, and the only client of the API
+context/   What the product is and must do
+docs/      Endpoints, database design and screen designs
+```
+
+`web/` and `api/` share no code. The API's endpoints are the only contract between them.
 
 ## Lint
 
@@ -57,7 +208,7 @@ Before the first run:
 2. Start the database, then in `api/` run `poetry run alembic upgrade head`
 3. In `api/`, run `poetry run python -m app.identity.seed_accounts` and give it the same password
    and PIN
-4. Start the API, as in [Ports](#ports)
+4. Start the API, as in [Getting started](#getting-started)
 
 Then, in `web/`:
 
@@ -100,17 +251,27 @@ The tests start only when the first two jobs pass. Their results are kept for 7 
 `test-results` artifact of the run. No repository secrets are needed: each run creates its own.
 Nothing is deployed.
 
-## Learn More
+## Known limitations
 
-To learn more about Next.js, take a look at the following resources:
+- Texts, emails and phone alerts are not sent: no provider is chosen yet. This includes set-password
+  links and renewal reminders
+- The Messenger assistant does not reply on Facebook yet
+- Scheduled work, such as closing open visits and sending reminders, has code but nothing runs it
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Documentation
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Document | What it covers |
+|----------|----------------|
+| [Project overview](context/00-project-overview.md) | Roles, main flow, screens and scope |
+| [Product requirements](context/01-product-requirements.md) | Requirements and business rules |
+| [API endpoints](docs/api/endpoints.md) | Every endpoint, who may call it, and what does not work yet |
+| [Database design](docs/erd/database-design.md) | Tables and how they relate |
+| [API context](api/context/) | Architecture, coding rules, API design, schema and security |
+| [Web context](web/context/) | Architecture, coding rules and design system |
 
-## Deploy on Vercel
+## Contributing
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Read [AGENTS.md](AGENTS.md). It lists what to read for each kind of change
+2. Create a branch from `main`
+3. Run the [lint](#lint) and [test](#tests) commands for what you changed
+4. Open a pull request to `main`. CI must pass
