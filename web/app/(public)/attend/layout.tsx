@@ -1,0 +1,19 @@
+import type { ReactNode } from 'react';
+
+import CustomLogoMark from '@/components/custom/custom-logo-mark';
+
+type AttendLayoutProps = {
+  children: ReactNode;
+};
+
+const AttendLayout = ({ children }: AttendLayoutProps) => (
+  <div className="mx-auto flex w-full max-w-sm flex-1 flex-col gap-8 px-5 py-6">
+    <p className="flex items-center gap-2 text-sm font-semibold">
+      <CustomLogoMark />
+      Gym Management System
+    </p>
+    {children}
+  </div>
+);
+
+export default AttendLayout;
