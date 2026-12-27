@@ -10,6 +10,8 @@ const SECURITY_HEADERS = [
 const TRANSPORT_SECURITY = { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' };
 
 const createConfig = (phase: string): NextConfig => ({
+  // Set by the Dockerfile only: `npm start` does not support a standalone build
+  output: process.env.NEXT_OUTPUT === 'standalone' ? 'standalone' : undefined,
   experimental: {
     agentFeedback: true,
     authInterrupts: true,

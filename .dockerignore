@@ -1,0 +1,26 @@
+# For both images: api/Dockerfile and web/Dockerfile build from this folder.
+# Only what they need. Secrets and keys never go in
+*
+
+!api/pyproject.toml
+!api/poetry.lock
+!api/alembic.ini
+!api/alembic
+!api/app
+
+!web
+web/node_modules
+web/.next
+web/context
+web/docs
+web/playwright
+web/tests
+web/test-results
+web/playwright*.config.ts
+web/Dockerfile
+web/*.md
+web/*.tsbuildinfo
+
+**/__pycache__
+**/.env*
+**/*.pem

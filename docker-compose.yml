@@ -1,4 +1,5 @@
-# Local PostgreSQL for development. Values come from .env (see .env.example).
+# The whole system on this computer: database, API and web app. Values come from .env
+# (see .env.example). Only the database: docker compose up -d db
 name: gym-management-systems
 
 services:
@@ -21,6 +22,61 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
+
+  api:
+    # From the root, so both images use the one .dockerignore
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:?set ENVIRONMENT in .env}
+      # Not DATABASE_URL from .env: inside a container, localhost is the container itself.
+      # A password with special characters does not work here, because it is not URL-encoded
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      JWT_ISSUER: ${JWT_ISSUER:?set JWT_ISSUER in .env}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:?set JWT_AUDIENCE in .env}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      PASSWORD_LINK_SECRET: ${PASSWORD_LINK_SECRET:-}
+      WEB_URL: ${WEB_URL:-http://localhost:3741}
+      FACEBOOK_APP_SECRET: ${FACEBOOK_APP_SECRET:-}
+      FACEBOOK_VERIFY_TOKEN: ${FACEBOOK_VERIFY_TOKEN:-}
+    # The image's own command, after the migrations
+    command:
+      - sh
+      - -c
+      - alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --timeout-graceful-shutdown 3
+    ports:
+      - "127.0.0.1:4816:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen("http://localhost:8000/api/v1/health", timeout=3)
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      API_URL: http://api:8000
+    ports:
+      - "127.0.0.1:3741:3741"
 
 volumes:
   postgres_data:

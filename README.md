@@ -113,12 +113,15 @@ cp .env.example .env
 Leave `DATABASE_URL` as it is, unless the database password has special characters: URL-encode them
 there. The Facebook values can stay empty.
 
+To run everything in Docker, go to [Run with Docker](#run-with-docker). To change the code, continue
+with step 3.
+
 ### 3. Start the database
 
 From the root of the repository:
 
 ```bash
-docker compose up -d
+docker compose up -d db
 ```
 
 ### 4. Start the API
@@ -150,6 +153,25 @@ first sign-in asks you to set a 6-digit PIN.
 | Web | [localhost:3741](http://localhost:3741) |
 | API reference | [localhost:4816/docs](http://localhost:4816/docs), in development only |
 | Database | `localhost:2123` |
+
+### Run with Docker
+
+This runs the database, the API and the web app with no Python or Node.js on your computer. Do step 2
+first, and stop any API or web app already running, because the ports are the same. From the root:
+
+```bash
+docker compose up -d --build
+```
+
+The API runs the migrations each time it starts. The addresses are the same as above. The code is copied
+into the images, so run the command again after a change.
+
+| To | Command |
+|----|---------|
+| See the logs | `docker compose logs -f api web` |
+| Stop everything, and keep the data | `docker compose down` |
+
+`POSTGRES_PASSWORD` must have no special characters here, such as `@`, `/` or `#`.
 
 ### Sample accounts
 
