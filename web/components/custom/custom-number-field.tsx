@@ -15,6 +15,7 @@ type CustomNumberFieldProps = {
 const CustomNumberField = ({ id, label, hint, error, value, onChange }: CustomNumberFieldProps) => (
   <CustomField id={id} label={label} hint={hint} error={error}>
     <Input
+      name={id}
       inputMode="decimal"
       autoComplete="off"
       value={value}

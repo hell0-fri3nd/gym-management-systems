@@ -52,7 +52,8 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-:root {
+:root,
+.light {
   --background: #ffffff;
   --foreground: #0a0a0a;
   --card: #ffffff;
@@ -137,6 +138,9 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+  input::-ms-reveal {
+    display: none;
   }
   button:not(:disabled), [role="button"]:not(:disabled) {
     cursor: pointer;

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { ROLES } from '@/lib/navigation';
 import { contactNumberSchema, requiredTextSchema } from '@/lib/validation';
 
-export const MIN_PASSWORD_LENGTH = 10;
+export const MIN_PASSWORD_LENGTH = 12;
 export const PIN_LENGTH = 6;
 
 export const STAFF_ROLES = ['staff', 'coach', 'admin'] as const;
@@ -66,6 +66,10 @@ export const profileSchema = z.object({
 
 export type Profile = z.infer<typeof profileSchema>;
 
+export const pinStatusSchema = z.object({ has_pin: z.boolean() });
+
+export type PinStatus = z.infer<typeof pinStatusSchema>;
+
 export const gymNowSchema = z.object({
   opens_hour: z.number().int(),
   closes_hour: z.number().int(),
@@ -100,16 +104,17 @@ export const passwordChangeSchema = z.object({
   new_password: z.string().min(MIN_PASSWORD_LENGTH, `Use at least ${MIN_PASSWORD_LENGTH} characters.`),
 });
 
-export const pinChangeSchema = z
-  .object({
-    new_pin: pinSchema,
-    confirm_pin: pinSchema,
-    password: z.string().min(1, 'Enter your password.'),
-  })
-  .refine((values) => values.new_pin === values.confirm_pin, {
-    path: ['confirm_pin'],
-    error: "The two PINs don't match.",
-  });
+const newPinSchema = z.object({ new_pin: pinSchema, confirm_pin: pinSchema });
+
+const isSamePin = (values: z.infer<typeof newPinSchema>) => values.new_pin === values.confirm_pin;
+
+const PIN_MISMATCH = { path: ['confirm_pin'], error: "The two PINs don't match." };
+
+export const pinSetupSchema = newPinSchema.refine(isSamePin, PIN_MISMATCH);
+
+export const pinChangeSchema = newPinSchema
+  .extend({ password: z.string().min(1, 'Enter your password.') })
+  .refine(isSamePin, PIN_MISMATCH);
 
 export const accountInputSchema = z.object({
   full_name: requiredTextSchema('Enter a full name.'),

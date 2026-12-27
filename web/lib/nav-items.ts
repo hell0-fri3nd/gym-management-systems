@@ -12,9 +12,7 @@ import {
   History,
   House,
   IdCard,
-  KeyRound,
   LayoutDashboard,
-  LogIn,
   MessageCircle,
   QrCode,
   ScanQrCode,
@@ -27,7 +25,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-import { getDashboardView, type Role } from '@/lib/navigation';
+import { hasAnyRole, type ProtectedRoute, ROUTE_ROLES } from '@/lib/access';
+import { getDashboardView, type Role, ROLES } from '@/lib/navigation';
 
 export type NavItem = {
   label: string;
@@ -35,6 +34,7 @@ export type NavItem = {
   view?: Role;
   icon: LucideIcon;
   isReady: boolean;
+  roles: readonly Role[];
 };
 
 type NavGroup = {
@@ -42,11 +42,20 @@ type NavGroup = {
   items: NavItem[];
 };
 
-const createItem = (label: string, path: string, icon: LucideIcon, isReady = true): NavItem => ({
+const createItem = (label: string, path: ProtectedRoute, icon: LucideIcon, isReady = true): NavItem => ({
   label,
   path,
   icon,
   isReady,
+  roles: ROUTE_ROLES[path],
+});
+
+const createPublicItem = (label: string, path: string, icon: LucideIcon): NavItem => ({
+  label,
+  path,
+  icon,
+  isReady: true,
+  roles: ROLES,
 });
 
 const createDashboardItem = (label: string, view: Role, icon: LucideIcon): NavItem => ({
@@ -55,9 +64,10 @@ const createDashboardItem = (label: string, view: Role, icon: LucideIcon): NavIt
   view,
   icon,
   isReady: true,
+  roles: [view],
 });
 
-export const NAV_GROUPS: NavGroup[] = [
+const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Dashboards',
     items: [
@@ -98,38 +108,51 @@ export const NAV_GROUPS: NavGroup[] = [
       createItem('Scan to check in', '/scan', ScanQrCode),
       createItem('My attendance', '/visits', History),
       createItem('Coaching', '/coaching', Dumbbell),
-      createItem('Calculators', '/calculators', Calculator),
     ],
   },
   {
-    label: 'Account',
-    items: [
-      createItem('Sign in', '/sign-in', LogIn),
-      createItem('Sign in with PIN', '/sign-in/pin', KeyRound),
-    ],
+    label: 'Tools',
+    items: [createItem('Calculators', '/calculators', Calculator)],
   },
   {
     label: 'Public',
-    items: [createItem('QR screen', '/qr', QrCode), createItem('Attendance by phone', '/attend', Smartphone)],
+    items: [createPublicItem('QR screen', '/qr', QrCode), createPublicItem('Attendance by phone', '/attend', Smartphone)],
   },
 ];
 
-export const TAB_ITEMS: NavItem[] = [
+const MAX_TABS = 4;
+
+const TAB_ITEMS: NavItem[] = [
   createItem('Home', '/dashboard', House),
   createItem('Check-in', '/check-in', UserRoundCheck),
   createItem('Members', '/members', UsersRound),
   createItem('Payments', '/payments', Banknote),
+  createItem('Schedule', '/schedule', CalendarDays),
+  createItem('Scan', '/scan', ScanQrCode),
+  createItem('Attendance', '/visits', History),
+  createItem('Coaching', '/coaching', Dumbbell),
+  createItem('Calculators', '/calculators', Calculator),
 ];
+
+export const getNavGroups = (roles: readonly Role[]): NavGroup[] =>
+  NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) => hasAnyRole(roles, item.roles)),
+  })).filter(({ items }) => items.length > 0);
+
+export const getTabItems = (roles: readonly Role[]): NavItem[] =>
+  TAB_ITEMS.filter((item) => hasAnyRole(roles, item.roles)).slice(0, MAX_TABS);
 
 const isWithin = (pathname: string, path: string) => pathname === path || pathname.startsWith(`${path}/`);
 
-export const findActiveTab = (pathname: string) => TAB_ITEMS.find(({ path }) => isWithin(pathname, path));
+export const findActiveTab = (pathname: string, items: NavItem[]): NavItem | undefined =>
+  items.find(({ path }) => isWithin(pathname, path));
 
-export const getItemHref = ({ path, view }: NavItem) => (view ? `${path}?view=${view}` : path);
+export const getItemHref = ({ path, view }: NavItem): string => (view ? `${path}?view=${view}` : path);
 
-export const findActiveHref = (pathname: string, view: string | null) => {
-  const dashboardView = getDashboardView(view);
-  const matches = NAV_GROUPS.flatMap(({ items }) => items).filter(
+export const findActiveHref = (pathname: string, view: string | null, roles: readonly Role[]): string | undefined => {
+  const dashboardView = getDashboardView(view, roles);
+  const matches = getNavGroups(roles).flatMap(({ items }) => items).filter(
     ({ path, view: itemView }) => isWithin(pathname, path) && (!itemView || itemView === dashboardView),
   );
   const closest = matches.sort((first, second) => second.path.length - first.path.length).at(0);

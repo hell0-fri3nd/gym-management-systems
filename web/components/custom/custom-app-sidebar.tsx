@@ -6,8 +6,13 @@ import Link from 'next/link';
 import CustomLogoMark from '@/components/custom/custom-logo-mark';
 import CustomSidebarNav from '@/components/custom/custom-sidebar-nav';
 import { Sidebar, SidebarHeader, useSidebar } from '@/components/ui/sidebar';
+import type { Role } from '@/lib/navigation';
 
-const CustomAppSidebar = () => {
+type CustomAppSidebarProps = {
+  roles: Role[];
+};
+
+const CustomAppSidebar = ({ roles }: CustomAppSidebarProps) => {
   const { setOpenMobile } = useSidebar();
 
   return (
@@ -23,7 +28,7 @@ const CustomAppSidebar = () => {
         </Link>
       </SidebarHeader>
       <Suspense>
-        <CustomSidebarNav />
+        <CustomSidebarNav roles={roles} />
       </Suspense>
     </Sidebar>
   );

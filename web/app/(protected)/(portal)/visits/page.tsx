@@ -5,6 +5,7 @@ import CustomEmptyState from '@/components/custom/custom-empty-state';
 import CustomLinkTabs from '@/components/custom/custom-link-tabs';
 import CustomPageHeader from '@/components/custom/custom-page-header';
 import { visitData } from '@/data/visit';
+import { requireRole } from '@/lib/session';
 import { cn } from '@/lib/utils';
 import { visitSearchParamsSchema } from '@/types/visit';
 
@@ -16,6 +17,8 @@ import CustomVisitStats from './_components/custom-visit-stats';
 export const metadata: Metadata = { title: 'Attendance' };
 
 const VisitsPage = async ({ searchParams }: PageProps<'/visits'>) => {
+  await requireRole('/visits');
+
   const { view, day } = visitSearchParamsSchema.parse(await searchParams);
   const [months, summary, peakDay, busyness] = await Promise.all([
     visitData.listMonths(),

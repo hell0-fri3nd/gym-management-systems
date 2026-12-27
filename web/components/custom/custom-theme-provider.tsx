@@ -5,10 +5,11 @@ import { ThemeProvider } from 'next-themes';
 
 type CustomThemeProviderProps = {
   children: ReactNode;
+  nonce?: string;
 };
 
-const CustomThemeProvider = ({ children }: CustomThemeProviderProps) => (
-  <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+const CustomThemeProvider = ({ children, nonce }: CustomThemeProviderProps) => (
+  <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange nonce={nonce}>
     {children}
   </ThemeProvider>
 );

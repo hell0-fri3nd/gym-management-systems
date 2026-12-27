@@ -16,7 +16,7 @@ type CustomAccountTableProps = {
 const COLUMNS = ['Name', 'Role', 'Contact number', 'Signs in with', 'Last seen', 'Status'] as const;
 
 const describeSignIn = (account: StaffAccount) =>
-  account.has_pin ? 'Password, PIN on the front desk tablet' : 'Password';
+  account.has_pin ? 'Password and PIN' : 'Password';
 
 const CustomAccountTable = ({ accounts, onEdit }: CustomAccountTableProps) => {
   const renderEdit = (account: StaffAccount) => (

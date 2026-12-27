@@ -32,11 +32,11 @@ export const useZodForm = <Output, Values extends Record<string, string>>(
     setIsChecked(false);
   };
 
-  const handleSubmit = (onValid: (data: Output) => void) => (event: SyntheticEvent<HTMLFormElement>) => {
+  const handleSubmit = (onValid: (data: Output, form: HTMLFormElement) => void) => (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     if (result.success) {
-      onValid(result.data);
+      onValid(result.data, event.currentTarget);
       return;
     }
 

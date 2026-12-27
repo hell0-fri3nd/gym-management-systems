@@ -1,18 +1,14 @@
 'use client';
 
+import CustomNumberField from '@/components/custom/custom-number-field';
+import type { BodyValues } from '@/lib/body-values';
 import type { Unit } from '@/types/measurement';
 
-import type { CalculatorValues, FieldErrors } from '../_lib/form';
-import CustomNumberField from './custom-number-field';
-
-export type CalculatorFieldsProps = {
-  values: CalculatorValues;
-  errors: FieldErrors;
+type CustomBodyFieldsProps = {
+  values: BodyValues;
+  errors: Partial<Record<string, string>>;
   unit: Unit;
-  onChange: (change: Partial<CalculatorValues>) => void;
-};
-
-type CustomBodyFieldsProps = CalculatorFieldsProps & {
+  onChange: (change: Partial<BodyValues>) => void;
   hasUnitInLabel?: boolean;
 };
 

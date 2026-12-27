@@ -2,10 +2,25 @@ export const ROLES = ['admin', 'staff', 'coach', 'member'] as const;
 
 export type Role = (typeof ROLES)[number];
 
-export const DEFAULT_DASHBOARD_VIEW: Role = 'staff';
+export const ROLE_LABELS = {
+  admin: 'Admin',
+  staff: 'Staff',
+  coach: 'Coach',
+  member: 'Member',
+} as const satisfies Record<Role, string>;
 
-export const getDashboardView = (view: string | null): Role =>
-  ROLES.find((role) => role === view) ?? DEFAULT_DASHBOARD_VIEW;
+const FALLBACK_ROLE: Role = 'member';
+
+export const getPrimaryRole = (roles: readonly Role[]): Role =>
+  ROLES.find((role) => roles.includes(role)) ?? FALLBACK_ROLE;
+
+export const getDashboardView = (view: string | null | undefined, roles: readonly Role[]): Role =>
+  roles.find((role) => role === view) ?? getPrimaryRole(roles);
+
+export const formatRoles = (roles: readonly Role[]): string =>
+  ROLES.filter((role) => roles.includes(role))
+    .map((role) => ROLE_LABELS[role])
+    .join(', ');
 
 export const SAMPLE_USERS = {
   admin: { name: 'Art Lisboa', label: 'Admin' },

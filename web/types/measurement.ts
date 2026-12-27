@@ -16,6 +16,20 @@ export const savedMeasurementSchema = bodyMeasurementSchema.extend({
   saved_on: z.iso.date(),
 });
 
+const manilaDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' });
+
+export const measurementResponseSchema = z
+  .object({
+    height_cm: z.coerce.number().positive(),
+    weight_kg: z.coerce.number().positive(),
+    updated_at: z.iso.datetime({ offset: true }),
+  })
+  .transform(({ height_cm, weight_kg, updated_at }) => ({
+    height_cm,
+    weight_kg,
+    saved_on: manilaDate.format(new Date(updated_at)),
+  }));
+
 export const CM_PER_INCH = 2.54;
 export const KG_PER_POUND = 0.45359237;
 
@@ -36,6 +50,15 @@ export const imperialBodySchema = z
     height_cm: (feet * 12 + inches) * CM_PER_INCH,
     weight_kg: weight * KG_PER_POUND,
   }));
+
+const saveConsentSchema = z.object({
+  should_save: z.literal('on', 'Tick the box to save these, or skip this step.'),
+});
+
+export const MEASUREMENT_INPUT_SCHEMAS = {
+  metric: z.intersection(metricBodySchema, saveConsentSchema),
+  imperial: z.intersection(imperialBodySchema, saveConsentSchema),
+} as const;
 
 export const energySchema = z.object({
   sex: sexSchema,

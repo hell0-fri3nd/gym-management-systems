@@ -1,24 +1,31 @@
 'use client';
 
-import { useTransition } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { startTransition, useActionState } from 'react';
 import { toast } from 'sonner';
 
+import { signIn } from '@/actions/auth';
 import CustomField from '@/components/custom/custom-field';
+import CustomFormMessage from '@/components/custom/custom-form-message';
 import CustomPasswordInput from '@/components/custom/custom-password-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useZodForm } from '@/hooks/use-zod-form';
 import { signInSchema } from '@/types/account';
 
-import { useZodForm } from '@/hooks/use-zod-form';
+type CustomSignInFormProps = {
+  returnPath: string;
+};
 
-const CustomSignInForm = () => {
-  const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+const CustomSignInForm = ({ returnPath }: CustomSignInFormProps) => {
+  const [failure, signInAction, isPending] = useActionState(signIn, null);
   const { errors, getInputProps, handleSubmit } = useZodForm(signInSchema, { identifier: '', password: '' });
+  const serverErrors = isPending ? undefined : failure?.fieldErrors;
 
-  const handleValid = () => startTransition(() => router.push('/dashboard'));
+  const handleValid = (_input: unknown, form: HTMLFormElement) => {
+    const formData = new FormData(form);
+
+    startTransition(() => signInAction(formData));
+  };
 
   const handleForgotPassword = () =>
     toast.info('Ask the front desk to reset your password', {
@@ -26,14 +33,19 @@ const CustomSignInForm = () => {
     });
 
   return (
-    <form noValidate onSubmit={handleSubmit(handleValid)} className="flex flex-col gap-6">
-      <CustomField id="identifier" label="Email or contact number" error={errors.identifier}>
+    <form noValidate action={signInAction} onSubmit={handleSubmit(handleValid)} className="flex flex-col gap-6">
+      <input type="hidden" name="next" value={returnPath} />
+      <CustomField
+        id="identifier"
+        label="Email or contact number"
+        error={errors.identifier ?? serverErrors?.identifier}
+      >
         <Input {...getInputProps('identifier')} type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} />
       </CustomField>
       <CustomField
         id="password"
         label="Password"
-        error={errors.password}
+        error={errors.password ?? serverErrors?.password}
         action={
           <button
             type="button"
@@ -46,12 +58,10 @@ const CustomSignInForm = () => {
       >
         <CustomPasswordInput {...getInputProps('password')} autoComplete="current-password" />
       </CustomField>
+      {failure && !isPending && <CustomFormMessage message={failure.error} />}
       <Button type="submit" disabled={isPending} className="mt-2 w-full">
         {isPending ? 'Signing in…' : 'Sign in'}
       </Button>
-      <Link href="/sign-in/pin" className="mx-auto flex min-h-11 items-center text-sm underline underline-offset-4">
-        Staff? Sign in with your PIN
-      </Link>
     </form>
   );
 };

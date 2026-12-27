@@ -1,6 +1,6 @@
 import CustomPageHeader from '@/components/custom/custom-page-header';
 import { Separator } from '@/components/ui/separator';
-import { SAMPLE_USERS } from '@/lib/navigation';
+import { formatRoles, type Role } from '@/lib/navigation';
 import type { Profile } from '@/types/account';
 
 import CustomDeviceList from './custom-device-list';
@@ -10,24 +10,22 @@ import CustomProfileForm from './custom-profile-form';
 
 type CustomAccountViewProps = {
   profile: Profile;
+  roles: Role[];
+  hasPin: boolean;
 };
 
-const CustomAccountView = ({ profile }: CustomAccountViewProps) => {
-  const roleLabel = SAMPLE_USERS[profile.role].label;
+const CustomAccountView = ({ profile, roles, hasPin }: CustomAccountViewProps) => {
+  const roleLabel = formatRoles(roles);
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-10">
-      <CustomPageHeader title="Your account" description={`${profile.full_name}, ${roleLabel}.`} />
+      <CustomPageHeader title="Your account" description={`${profile.full_name}, ${roleLabel}. Contact number and devices are sample data.`} />
       <CustomProfileForm profile={profile} roleLabel={roleLabel} />
       <Separator />
       <CustomPasswordForm />
       <Separator />
-      {profile.role === 'staff' && (
-        <>
-          <CustomPinSection />
-          <Separator />
-        </>
-      )}
+      <CustomPinSection hasPin={hasPin} />
+      <Separator />
       <CustomDeviceList devices={profile.devices} />
     </div>
   );

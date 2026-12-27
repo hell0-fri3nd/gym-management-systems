@@ -1,20 +1,33 @@
-import type { NextConfig } from "next";
+import type { NextConfig } from 'next';
+import { PHASE_DEVELOPMENT_SERVER } from 'next/constants';
 
-const nextConfig: NextConfig = {
-  /* config options here */
+const SECURITY_HEADERS = [
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=()' },
+];
+
+const TRANSPORT_SECURITY = { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' };
+
+const createConfig = (phase: string): NextConfig => ({
   experimental: {
     agentFeedback: true,
+    authInterrupts: true,
   },
-  cacheComponents: true,
-  partialPrefetching: true,
+  headers: async () => [
+    {
+      source: '/:path*',
+      headers: phase === PHASE_DEVELOPMENT_SERVER ? SECURITY_HEADERS : [...SECURITY_HEADERS, TRANSPORT_SECURITY],
+    },
+  ],
   turbopack: {
     rules: {
-      "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
+      '*.css': {
+        loaders: ['@tailwindcss/turbopack'],
+        as: '*.css',
       },
     },
   },
-};
+});
 
-export default nextConfig;
+export default createConfig;

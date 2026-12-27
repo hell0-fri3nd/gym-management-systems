@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import type { Role } from '@/lib/navigation';
+
 export const notificationSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -9,3 +11,8 @@ export const notificationSchema = z.object({
 });
 
 export type Notification = z.infer<typeof notificationSchema>;
+
+export type RoleNotifications = {
+  role: Role;
+  items: Notification[];
+};

@@ -1,47 +1,47 @@
 'use client';
 
-import { type SubmitEvent, useState } from 'react';
+import { type SubmitEvent, useState, useTransition } from 'react';
 import { Info } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { deleteMeasurement, saveMeasurement } from '@/actions/measurement';
+import CustomBodyFields from '@/components/custom/custom-body-fields';
 import CustomLinkTabs from '@/components/custom/custom-link-tabs';
 import CustomPanel from '@/components/custom/custom-panel';
+import CustomUnitToggle from '@/components/custom/custom-unit-toggle';
 import { Button } from '@/components/ui/button';
-import { SAMPLE_TODAY } from '@/lib/format';
-import type { SavedMeasurement, Unit } from '@/types/measurement';
+import { convertBody } from '@/lib/body-values';
+import type { BodyMeasurement, SavedMeasurement, Unit } from '@/types/measurement';
 
 import {
   type CalculatorInput,
   type CalculatorTab,
   type CalculatorValues,
-  convertBody,
+  createValues,
   parseForm,
-  SAMPLE_SAVED,
-  SAMPLE_VALUES,
 } from '../_lib/form';
-import CustomBodyFields from './custom-body-fields';
 import CustomEnergyFields from './custom-energy-fields';
 import CustomResult from './custom-result';
 import CustomSaveMeasurement from './custom-save-measurement';
-import CustomUnitToggle from './custom-unit-toggle';
 
 type CustomCalculatorsProps = {
   tab: CalculatorTab;
+  saved: SavedMeasurement | null;
 };
 
-const getInitialInput = (): CalculatorInput | null => {
-  const parsed = parseForm(SAMPLE_VALUES, 'metric', 'tdee');
+const getInitialInput = (values: CalculatorValues): CalculatorInput | null => {
+  const parsed = parseForm(values, 'metric', 'bmi');
 
   return parsed.ok ? parsed.input : null;
 };
 
-const CustomCalculators = ({ tab }: CustomCalculatorsProps) => {
+const CustomCalculators = ({ tab, saved }: CustomCalculatorsProps) => {
   const [unit, setUnit] = useState<Unit>('metric');
-  const [values, setValues] = useState(SAMPLE_VALUES);
-  const [input, setInput] = useState(getInitialInput);
+  const [values, setValues] = useState(() => createValues(saved));
+  const [input, setInput] = useState(() => getInitialInput(values));
   const [hasFailed, setHasFailed] = useState(false);
   const [shouldSave, setShouldSave] = useState(false);
-  const [saved, setSaved] = useState<SavedMeasurement | null>(SAMPLE_SAVED);
+  const [isSaving, startSaving] = useTransition();
   const parsed = parseForm(values, unit, tab);
   const errors = hasFailed && !parsed.ok ? parsed.errors : {};
   const Fields = tab === 'bmi' ? CustomBodyFields : CustomEnergyFields;
@@ -55,6 +55,17 @@ const CustomCalculators = ({ tab }: CustomCalculatorsProps) => {
     setUnit(nextUnit);
   };
 
+  const save = async (body: BodyMeasurement) => {
+    const failure = await saveMeasurement(body);
+
+    if (failure) {
+      toast.error("Couldn't save your height and weight", { description: failure.error, duration: Infinity });
+      return;
+    }
+
+    toast.success('Height and weight saved', { description: 'They fill this in next time.' });
+  };
+
   const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     setHasFailed(!parsed.ok);
@@ -62,15 +73,22 @@ const CustomCalculators = ({ tab }: CustomCalculatorsProps) => {
 
     if (!parsed.ok || !shouldSave) return;
 
-    setSaved({ ...parsed.input.body, saved_on: SAMPLE_TODAY });
-    toast.success('Height and weight saved', { description: 'They fill this in next time.' });
+    const { body } = parsed.input;
+    startSaving(() => save(body));
   };
 
-  const handleDelete = () => {
-    setSaved(null);
-    setShouldSave(false);
-    toast.success('Saved values deleted');
-  };
+  const handleDelete = () =>
+    startSaving(async () => {
+      const failure = await deleteMeasurement();
+
+      if (failure) {
+        toast.error("Couldn't delete your saved values", { description: failure.error, duration: Infinity });
+        return;
+      }
+
+      setShouldSave(false);
+      toast.success('Saved values deleted');
+    });
 
   return (
     <>
@@ -93,8 +111,8 @@ const CustomCalculators = ({ tab }: CustomCalculatorsProps) => {
             onCheckedChange={setShouldSave}
             onDelete={handleDelete}
           />
-          <Button type="submit" className="w-full md:w-fit">
-            Calculate
+          <Button type="submit" disabled={isSaving} className="w-full md:w-fit">
+            {isSaving ? 'Saving…' : 'Calculate'}
           </Button>
           <p className="flex gap-3 text-sm text-muted-foreground">
             <Info aria-hidden="true" className="mt-0.5 size-5 shrink-0" />

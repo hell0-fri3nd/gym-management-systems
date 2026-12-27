@@ -6,6 +6,7 @@ import CustomEmptyState from '@/components/custom/custom-empty-state';
 import CustomPageHeader from '@/components/custom/custom-page-header';
 import { Button } from '@/components/ui/button';
 import { memberData } from '@/data/member';
+import { requireRole } from '@/lib/session';
 import { memberFiltersSchema } from '@/types/member';
 
 import CustomMemberFilters from './_components/custom-member-filters';
@@ -15,6 +16,8 @@ import CustomMembersTable from './_components/custom-members-table';
 export const metadata: Metadata = { title: 'Members' };
 
 const MembersPage = async ({ searchParams }: PageProps<'/members'>) => {
+  await requireRole('/members');
+
   const filters = memberFiltersSchema.parse(await searchParams);
   const list = await memberData.list(filters);
 

@@ -4,12 +4,15 @@ import type { Metadata } from 'next';
 import CustomPageHeader from '@/components/custom/custom-page-header';
 import { Skeleton } from '@/components/ui/skeleton';
 import { checkInData } from '@/data/check-in';
+import { requireRole } from '@/lib/session';
 
 import CustomCheckInScreen from './_components/custom-check-in-screen';
 
 export const metadata: Metadata = { title: 'Check-in' };
 
 const CheckInPage = async () => {
+  await requireRole('/check-in');
+
   const overview = await checkInData.getOverview();
 
   return (

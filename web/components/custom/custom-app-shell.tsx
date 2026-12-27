@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import CustomAppSidebar from '@/components/custom/custom-app-sidebar';
 import CustomTabBar from '@/components/custom/custom-tab-bar';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
+import type { Role } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 import { useUiStore } from '@/stores/ui';
 
@@ -15,12 +16,13 @@ const SIDEBAR_STILL =
   '[&_[data-slot=sidebar-gap]]:transition-none [&_[data-slot=sidebar-container]]:transition-none';
 
 type CustomAppShellProps = {
+  roles: Role[];
   children: ReactNode;
   header: ReactNode;
   footer: ReactNode;
 };
 
-const CustomAppShell = ({ children, header, footer }: CustomAppShellProps) => {
+const CustomAppShell = ({ roles, children, header, footer }: CustomAppShellProps) => {
   const isSidebarOpen = useUiStore((state) => state.isSidebarOpen);
   const hasToggledSidebar = useUiStore((state) => state.hasToggledSidebar);
   const setSidebarOpen = useUiStore((state) => state.setSidebarOpen);
@@ -40,7 +42,7 @@ const CustomAppShell = ({ children, header, footer }: CustomAppShellProps) => {
       >
         Skip to content
       </a>
-      <CustomAppSidebar />
+      <CustomAppSidebar roles={roles} />
       <SidebarInset className="min-w-0">
         {header}
         <div
@@ -51,7 +53,7 @@ const CustomAppShell = ({ children, header, footer }: CustomAppShellProps) => {
           {children}
         </div>
         {footer}
-        <CustomTabBar />
+        <CustomTabBar roles={roles} />
       </SidebarInset>
     </SidebarProvider>
   );

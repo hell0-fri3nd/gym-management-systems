@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import CustomLinkTabs from '@/components/custom/custom-link-tabs';
 import { memberData } from '@/data/member';
+import { requireRole } from '@/lib/session';
 
 import CustomMemberAttendance from '../_components/custom-member-attendance';
 import CustomMemberOverview from '../_components/custom-member-overview';
@@ -20,6 +21,8 @@ const TABS = [
 const tabParamsSchema = z.object({ tab: z.enum(['overview', 'attendance', 'payments']).catch('overview') });
 
 const MemberPage = async ({ params, searchParams }: PageProps<'/members/[id]'>) => {
+  await requireRole('/members/[id]');
+
   const { id } = await params;
   const { tab: activeTab } = tabParamsSchema.parse(await searchParams);
   const [member, activity] = await Promise.all([memberData.get(id), memberData.getActivity(id)]);

@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import CustomLinkTabs from '@/components/custom/custom-link-tabs';
 import CustomPageHeader from '@/components/custom/custom-page-header';
 import { accountData } from '@/data/account';
+import { requireRole } from '@/lib/session';
 import { staffAccountsParamsSchema } from '@/types/account';
 
 import CustomActivityLog from './_components/custom-activity-log';
@@ -14,6 +15,8 @@ const TITLE = 'Staff accounts';
 const DESCRIPTION = 'People who work at the gym and what they can do.';
 
 const StaffAccountsPage = async ({ searchParams }: PageProps<'/staff-accounts'>) => {
+  await requireRole('/staff-accounts');
+
   const { tab, q, type } = staffAccountsParamsSchema.parse(await searchParams);
   const tabs = (
     <CustomLinkTabs

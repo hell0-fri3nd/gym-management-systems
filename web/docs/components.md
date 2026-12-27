@@ -4,9 +4,9 @@ In `components/custom/`. Add a row when a component moves here.
 
 | Component | What it does |
 |---|---|
-| `CustomAppShell`, `CustomAppSidebar`, `CustomSidebarNav`, `CustomAppHeader`, `CustomSidebarToggle` | The signed-in shell: sidebar listing every page (icons only when collapsed), common header on every page. Pages and their icons are in `lib/nav-items.ts` |
-| `CustomTabBar`, `CustomTabList`, `CustomMobileMenu`, `CustomMenuTile` | Phone only: tabs with icons at the bottom; full-screen menu of every page |
-| `CustomUserMenu` | Initials at the top right of the header: account, theme and sign out. Shows a sample user until sign-in exists |
+| `CustomAppShell`, `CustomAppSidebar`, `CustomSidebarNav`, `CustomAppHeader`, `CustomSidebarToggle` | The signed-in shell: sidebar listing the pages the person's roles can open (icons only when collapsed), common header on every page. Pages and their icons are in `lib/nav-items.ts`, roles per page in `lib/access.ts` |
+| `CustomTabBar`, `CustomTabList`, `CustomMobileMenu`, `CustomMenuTile` | Phone only: up to four tabs for the person's roles; full-screen menu of the pages they can open |
+| `CustomUserMenu`, `CustomSignOutButton` | Initials at the top right of the header: the signed-in person's name and roles, account, theme; sign out with its pending state |
 | `CustomPageHeader` | Back link, title, state line, actions |
 | `CustomSection`, `CustomPanel` | Titled section; grey panel |
 | `CustomStatCard`, `CustomStatRow` | A stat number with an optional icon; a divided row of them |
@@ -27,7 +27,9 @@ In `components/custom/`. Add a row when a component moves here.
 | `CustomPeakHours`, `CustomRenewalRow` | Peak hours chart; one member due for renewal |
 | `CustomPackagePicker`, `CustomOrderSummary`, `CustomCashReceived` | Choose a package, summary, cash and change |
 | `CustomSettingsHeader` | Title and tabs of the settings pages |
-| `CustomPinInput` | Six masked PIN boxes |
+| `CustomPinInput`, `CustomPinForm` | Six masked PIN boxes; set or change the PIN with the password |
+| `CustomFormMessage` | The error of a whole form |
+| `CustomBodyFields`, `CustomNumberField`, `CustomUnitToggle` | Height and weight in metric or imperial |
 | `CustomVisitDuration`, `CustomVisitTime`, `CustomVisitPreview` | How long a visit was; a clock time; sample-state picker |
 | `CustomDayPicker`, `CustomCancelSession` | Pick a day from a row of dates; confirm cancelling a coaching session |
 | `CustomDownloadButton` | Downloads a table as a CSV file |

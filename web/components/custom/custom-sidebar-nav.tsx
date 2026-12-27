@@ -12,20 +12,25 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@/components/ui/sidebar';
-import { findActiveHref, getItemHref, NAV_GROUPS } from '@/lib/nav-items';
+import { findActiveHref, getItemHref, getNavGroups } from '@/lib/nav-items';
+import type { Role } from '@/lib/navigation';
 
-const CustomSidebarNav = () => {
+type CustomSidebarNavProps = {
+  roles: Role[];
+};
+
+const CustomSidebarNav = ({ roles }: CustomSidebarNavProps) => {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { setOpenMobile } = useSidebar();
-  const activeHref = findActiveHref(pathname, searchParams.get('view'));
+  const activeHref = findActiveHref(pathname, searchParams.get('view'), roles);
   const handleNavigate = () => setOpenMobile(false);
 
   return (
     <>
       <SidebarContent className="overflow-x-hidden px-2.5 group-data-[collapsible=icon]:overflow-x-hidden group-data-[collapsible=icon]:overflow-y-auto">
         <nav aria-label="Main" className="flex flex-col gap-6 pt-2 pb-5">
-          {NAV_GROUPS.map((group) => (
+          {getNavGroups(roles).map((group) => (
             <SidebarGroup key={group.label} className="p-0 not-first:before:absolute not-first:before:inset-x-0 not-first:before:top-1 not-first:before:h-px not-first:before:bg-border not-first:before:opacity-0 not-first:before:transition-opacity not-first:before:duration-200 motion-reduce:not-first:before:transition-none group-data-[collapsible=icon]:not-first:before:opacity-100">
               <SidebarGroupLabel className="overflow-hidden px-2.5 whitespace-nowrap transition-opacity duration-200 ease-out motion-reduce:transition-none group-data-[collapsible=icon]:mt-0">{group.label}</SidebarGroupLabel>
               <SidebarMenu aria-label={group.label} className="gap-2">

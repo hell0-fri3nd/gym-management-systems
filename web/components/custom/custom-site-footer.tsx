@@ -19,7 +19,7 @@ const CustomLogo = () => (
   <Link
     href="/"
     aria-label={`${PERSON.name}, Logo`}
-    className="inline-flex min-h-11 items-center gap-3 text-lg font-medium text-foreground"
+    className="inline-flex min-h-11 items-center gap-3 text-lg font-semibold text-foreground"
   >
       <svg
         viewBox="0 0 48 48"
@@ -83,28 +83,28 @@ const CustomSiteFooter = () => {
   };
 
   return (
-    <footer className="w-full border-t border-border">
-      <div className="w-full px-5 md:px-10 xl:px-[max(4rem,5vw)] pt-14 pb-10">
-        <div className="grid grid-cols-1 gap-10 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-16">
+    <footer className="@container w-full border-t border-border">
+      <div className="w-full px-4 py-8 md:px-8 md:py-12">
+        <div className="grid grid-cols-1 gap-8 @2xl:grid-cols-[minmax(0,1fr)_auto] @2xl:gap-12">
           <div className="min-w-0">
             <CustomLogo />
-            <p className="mt-4 max-w-[26rem] text-base leading-normal">
+            <p className="mt-4 max-w-[26rem] text-sm">
               {PERSON.tagline}
             </p>
-            <p className="font-mono text-[0.8125rem] text-muted-foreground mt-3">
+            <p className="text-xs text-muted-foreground mt-3">
               Open to [{PERSON.openTo}]
             </p>
           </div>
           <div className="min-w-0">
-            <h2 className="font-mono text-[0.8125rem] uppercase tracking-[0.08em] text-muted-foreground">Connect</h2>
-            <ul className="mt-3 flex flex-col gap-1">
+            <h2 className="text-sm font-medium">Connect</h2>
+            <ul className="mt-3 flex flex-col gap-2 lg:gap-1">
               {links.map(({ href, label, svg, isExternal }) => (
                 <li key={href}>
                   <a
                     href={href}
                     target={isExternal ? "_blank" : undefined}
                     rel={isExternal ? "noopener noreferrer" : undefined}
-                    className="inline-flex min-h-8 max-w-full items-center gap-2 text-base underline-offset-4 hover:text-primary hover:underline"
+                    className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm lg:min-h-8 underline-offset-4 hover:text-primary hover:underline"
                   >
                     <svg
                       aria-hidden
@@ -122,16 +122,16 @@ const CustomSiteFooter = () => {
             </ul>
           </div>
         </div>
-        <Separator className="mt-12" />
-        <div className="flex flex-col gap-3 pt-5 sm:flex-row sm:items-center sm:justify-between">
-          <p className="font-mono text-[0.8125rem] text-muted-foreground">
+        <Separator className="mt-8" />
+        <div className="flex flex-col gap-3 pt-5 @2xl:flex-row @2xl:items-center @2xl:justify-between">
+          <p className="min-w-0 text-xs text-muted-foreground">
             © {2026} {PERSON.name} · Built with {new Intl.ListFormat("en-GB").format(STACK)}
           </p>
-          <p className="font-mono text-[0.8125rem] text-muted-foreground flex items-center gap-2">
+          <p className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
             Version
             <Badge
               variant="secondary"
-              className="font-mono text-xs font-normal border-input text-foreground"
+              className="text-xs font-normal tabular-nums border-input text-foreground"
             >
               {packageInfo.version}
             </Badge>

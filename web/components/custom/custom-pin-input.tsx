@@ -34,7 +34,7 @@ const CustomPinInput = ({ onValueChange, 'aria-invalid': isInvalid, ...props }: 
           key={position}
           index={position}
           aria-invalid={isInvalid}
-          className="h-14 w-auto min-w-0 flex-1 rounded-lg border border-transparent bg-muted text-xl [-webkit-text-security:disc] first:border-l dark:bg-muted"
+          className="aspect-square h-auto max-h-16 w-auto min-w-0 flex-1 rounded-lg border border-transparent bg-muted text-3xl [-webkit-text-security:disc] first:border-l dark:bg-muted"
         />
       ))}
     </InputOTPGroup>

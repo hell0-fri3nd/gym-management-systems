@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import { z } from 'zod';
 
 import { dashboardData } from '@/data/dashboard';
-import { DEFAULT_DASHBOARD_VIEW, ROLES } from '@/lib/navigation';
+import { getDashboardView } from '@/lib/navigation';
+import { requireRole } from '@/lib/session';
 
 import CustomAdminDashboard from './_components/custom-admin-dashboard';
 import CustomCoachDashboard from './_components/custom-coach-dashboard';
@@ -11,10 +12,12 @@ import CustomStaffDashboard from './_components/custom-staff-dashboard';
 
 export const metadata: Metadata = { title: 'Dashboard' };
 
-const searchSchema = z.object({ view: z.enum(ROLES).catch(DEFAULT_DASHBOARD_VIEW) });
+const searchSchema = z.object({ view: z.string().optional().catch(undefined) });
 
 const DashboardPage = async ({ searchParams }: PageProps<'/dashboard'>) => {
-  const { view } = searchSchema.parse(await searchParams);
+  const { roles } = await requireRole('/dashboard');
+  const { view: requestedView } = searchSchema.parse(await searchParams);
+  const view = getDashboardView(requestedView, roles);
 
   if (view === 'admin') {
     return <CustomAdminDashboard dashboard={await dashboardData.getAdmin()} />;
@@ -24,11 +27,11 @@ const DashboardPage = async ({ searchParams }: PageProps<'/dashboard'>) => {
     return <CustomCoachDashboard dashboard={await dashboardData.getCoach()} />;
   }
 
-  if (view === 'member') {
-    return <CustomMemberDashboard dashboard={await dashboardData.getMember()} />;
+  if (view === 'staff') {
+    return <CustomStaffDashboard dashboard={await dashboardData.getStaff()} />;
   }
 
-  return <CustomStaffDashboard dashboard={await dashboardData.getStaff()} />;
+  return <CustomMemberDashboard dashboard={await dashboardData.getMember()} />;
 };
 
 export default DashboardPage;

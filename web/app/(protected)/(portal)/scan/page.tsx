@@ -3,12 +3,15 @@ import type { Metadata } from 'next';
 import CustomPageHeader from '@/components/custom/custom-page-header';
 import { visitData } from '@/data/visit';
 import { formatLongDate, SAMPLE_TODAY } from '@/lib/format';
+import { requireRole } from '@/lib/session';
 
 import CustomScanFlow from './_components/custom-scan-flow';
 
 export const metadata: Metadata = { title: 'Check in' };
 
 const ScanPage = async () => {
+  await requireRole('/scan');
+
   const results = await visitData.listScanResults();
 
   return (

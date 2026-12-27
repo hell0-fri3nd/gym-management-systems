@@ -3,17 +3,19 @@
 import { useSearchParams } from 'next/navigation';
 
 import CustomNotificationList from '@/components/custom/custom-notification-list';
-import { getDashboardView, type Role } from '@/lib/navigation';
-import type { Notification } from '@/types/notification';
+import { getDashboardView } from '@/lib/navigation';
+import type { RoleNotifications } from '@/types/notification';
 
 type CustomHeaderNotificationsProps = {
-  notifications: Record<Role, Notification[]>;
+  notifications: RoleNotifications[];
 };
 
 const CustomHeaderNotifications = ({ notifications }: CustomHeaderNotificationsProps) => {
-  const view = getDashboardView(useSearchParams().get('view'));
+  const roles = notifications.map(({ role }) => role);
+  const view = getDashboardView(useSearchParams().get('view'), roles);
+  const items = notifications.find(({ role }) => role === view)?.items ?? [];
 
-  return <CustomNotificationList key={view} notifications={notifications[view]} />;
+  return <CustomNotificationList key={view} notifications={items} />;
 };
 
 export default CustomHeaderNotifications;

@@ -7,6 +7,7 @@ import CustomPageHeader from '@/components/custom/custom-page-header';
 import { reportData } from '@/data/report';
 import { formatDate, SAMPLE_TODAY } from '@/lib/format';
 import { formatMonthLabel } from '@/lib/report-copy';
+import { requireRole } from '@/lib/session';
 import { type ReportFilters, reportFiltersSchema } from '@/types/report';
 
 import CustomReportBody from './_components/custom-report-body';
@@ -35,6 +36,8 @@ const getRangeLabel = ({ period, date }: ReportFilters) => {
 };
 
 const ReportsPage = async ({ searchParams }: PageProps<'/reports'>) => {
+  await requireRole('/reports');
+
   const filters = reportFiltersSchema.parse(await searchParams);
   const report = await reportData.get(filters);
   const fileDate = filters.period === 'day' ? filters.date : filters.date.slice(0, 7);

@@ -6,16 +6,18 @@ import { X } from 'lucide-react';
 import CustomMenuTile from '@/components/custom/custom-menu-tile';
 import { Button } from '@/components/ui/button';
 import { SheetClose, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
-import { findActiveHref, getItemHref, NAV_GROUPS } from '@/lib/nav-items';
+import { findActiveHref, getItemHref, getNavGroups } from '@/lib/nav-items';
+import type { Role } from '@/lib/navigation';
 
 type CustomMobileMenuProps = {
+  roles: Role[];
   onNavigate: () => void;
 };
 
-const CustomMobileMenu = ({ onNavigate }: CustomMobileMenuProps) => {
+const CustomMobileMenu = ({ roles, onNavigate }: CustomMobileMenuProps) => {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const activeHref = findActiveHref(pathname, searchParams.get('view'));
+  const activeHref = findActiveHref(pathname, searchParams.get('view'), roles);
 
   return (
     <SheetContent side="bottom" showCloseButton={false} className="gap-0 data-[side=bottom]:h-dvh">
@@ -27,10 +29,10 @@ const CustomMobileMenu = ({ onNavigate }: CustomMobileMenuProps) => {
           </Button>
         </SheetClose>
       </div>
-      <SheetDescription className="sr-only">Every page, grouped by who uses it.</SheetDescription>
+      <SheetDescription className="sr-only">The pages you can open, in groups.</SheetDescription>
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-4 py-4">
-        <nav aria-label="All pages" className="flex flex-col gap-6">
-          {NAV_GROUPS.map((group) => (
+        <nav aria-label="Your pages" className="flex flex-col gap-6">
+          {getNavGroups(roles).map((group) => (
             <section key={group.label} className="flex flex-col gap-2">
               <h3 className="text-sm font-medium text-muted-foreground">{group.label}</h3>
               <ul className="grid grid-cols-2 gap-2">

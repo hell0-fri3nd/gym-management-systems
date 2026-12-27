@@ -8,12 +8,15 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { paymentData } from '@/data/payment';
 import { formatLongDate, SAMPLE_TODAY } from '@/lib/format';
+import { requireRole } from '@/lib/session';
 
 import CustomPaymentScreen from './_components/custom-payment-screen';
 
 export const metadata: Metadata = { title: 'Payments' };
 
 const PaymentsPage = async () => {
+  await requireRole('/payments');
+
   const payments = await paymentData.listToday();
 
   return (

@@ -35,7 +35,7 @@ const CustomStaffAccounts = ({ title, description, accounts: initialAccounts, ch
     setIsOpen(false);
 
     if (editedAccount) {
-      updateAccount(editedAccount.id, { ...input, has_pin: input.role === 'staff' && editedAccount.has_pin });
+      updateAccount(editedAccount.id, input);
       toast.success(`${input.full_name}'s account saved`);
       return;
     }

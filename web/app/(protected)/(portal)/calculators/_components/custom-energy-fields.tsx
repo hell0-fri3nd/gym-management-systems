@@ -1,14 +1,15 @@
 'use client';
 
+import CustomBodyFields from '@/components/custom/custom-body-fields';
 import CustomChoiceCard from '@/components/custom/custom-choice-card';
 import CustomField from '@/components/custom/custom-field';
+import CustomNumberField from '@/components/custom/custom-number-field';
 import { RadioGroup } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { activitySchema, sexSchema } from '@/types/measurement';
 
+import type { CalculatorFieldsProps } from '../_lib/form';
 import { ACTIVITY_LEVELS } from '../_lib/formulas';
-import CustomBodyFields, { type CalculatorFieldsProps } from './custom-body-fields';
-import CustomNumberField from './custom-number-field';
 
 const CustomEnergyFields = ({ values, errors, unit, onChange }: CalculatorFieldsProps) => (
   <>

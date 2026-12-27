@@ -15,7 +15,7 @@ const SignInLayout = async ({ children }: SignInLayoutProps) => {
 
   return (
     <>
-      <div className="grid flex-1 grid-cols-1 grid-rows-[auto_auto_1fr] gap-6 px-5 py-8 md:px-10 lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:gap-x-10 lg:gap-y-0 lg:py-3 lg:pr-3">
+      <div className="grid min-h-svh flex-1 grid-cols-1 grid-rows-[auto_auto_1fr] gap-6 px-5 py-8 md:px-10 lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:gap-x-10 lg:gap-y-0 lg:py-3 lg:pr-3">
         <div className="flex items-center justify-between gap-4 lg:pt-5">
           <p className="flex items-center gap-2.5 text-sm font-semibold">
             <CustomLogoMark />
