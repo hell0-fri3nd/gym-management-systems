@@ -8,7 +8,7 @@ from app.attendance.visit_events import (
     VisitAction,
     VisitMark,
     VisitReader,
-    lock_numbers,
+    lock_contacts,
     record_visit,
 )
 from app.core.database import SessionDep
@@ -55,7 +55,7 @@ class VisitSettlementService:
         require_role(self.user, Role.STAFF, Role.ADMIN)
         if (visit := await self.reader.find_recent(visit_id)) is None:
             raise visit_not_found()
-        await lock_numbers(self.session, visit.contact_number)
+        await lock_contacts(self.session, *visit.contacts)
         # Read again: someone else may have settled it while this waited for the lock
         return await self.reader.find_recent(visit_id) or visit
 

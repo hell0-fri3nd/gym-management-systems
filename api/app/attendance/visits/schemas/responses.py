@@ -25,7 +25,7 @@ class VisitHandlerRead(BaseModel):
 
 
 class VisitWarningRead(BaseModel):
-    """Someone checked in with this number or account less than 2 hours before."""
+    """Someone checked in with this email or account less than 2 hours before."""
 
     code: Literal["repeat_check_in"] = "repeat_check_in"
     checked_in_at: datetime
@@ -42,13 +42,18 @@ class VisitRead(BaseModel):
     checked_in_at: datetime | None
     checked_out_at: Annotated[datetime | None, Field(description="None on a closed visit")]
 
+    email: str | None = None
     contact_number: str | None = None
     leave_requested_at: datetime | None = None
     person: Annotated[
-        VisitPersonRead | None, Field(description="None while the name does not match the number")
+        VisitPersonRead | None,
+        Field(description="None while the name or the number does not match the email"),
+    ] = None
+    email_owner: Annotated[
+        VisitPersonRead | None, Field(description="Whose email it is, while `person` is None")
     ] = None
     number_owner: Annotated[
-        VisitPersonRead | None, Field(description="Whose number it is, when the name differs")
+        VisitPersonRead | None, Field(description="Whose number it is, while `person` is None")
     ] = None
     membership: Annotated[
         VisitMembershipRead | None, Field(description="Of a member whose visit is open")

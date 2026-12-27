@@ -13,7 +13,7 @@ see [AGENTS.md](../../AGENTS.md).
 4. `docker compose up -d` for PostgreSQL (default)
 5. `poetry run alembic upgrade head`. A new revision: `poetry run alembic revision --autogenerate -m "<what changes>"`
 6. Step 5 creates the first Admin from `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env`, when no account has that email. Left empty, create one with `poetry run python -m app.identity.create_admin`, which asks for the password
-7. `poetry run uvicorn app.main:app --reload --port 4816`; in production `uvicorn app.main:app --host 0.0.0.0 --port 8000`
+7. `poetry run uvicorn app.main:app --reload --port 4816 --timeout-graceful-shutdown 3`; in production `uvicorn app.main:app --host 0.0.0.0 --port 8000 --timeout-graceful-shutdown 3`. Without the last option a restart waits for open live-update streams
 8. Before a change is done: `poetry run ruff format`, `poetry run ruff check`, `poetry run pytest`
 
 ## Project-specific decisions
@@ -28,6 +28,7 @@ see [AGENTS.md](../../AGENTS.md).
 | Members | Columns on `identity.users`, not a table. A member's id is the user's id | Owner's decision, for now |
 | Visits | No table: worked out from `visit.*` events in `audit_events`. A visit's id is the `visit_id` in `changes` | Owner's decision |
 | `memberships.cancelled_at` | Repeats the payment's, set in the same transaction | An exclusion constraint cannot read another table |
+| Live updates | Server-sent events (SSE). Saving a `visit.*` event sends PostgreSQL `NOTIFY` in the same transaction; each API process listens on one connection and passes it to its open streams. An event says only `changed`, with no data, and a stream ends after 5 minutes so the browser opens it again with a valid token | Owner's decision. FR-14, FR-16. Works with more than one process, with no broker to run |
 | Public endpoints | Those marked Public in [03](03-api-design.md) need no JWT | FR-14, FR-18, FR-26 |
 | Facebook | Calls `/messenger/webhook` directly; the only path open to the internet | FR-26 |
 | Outside calls | One client each for Facebook, text, email, push, with a timeout. A failure is recorded, never undoes the business change | Integrations |

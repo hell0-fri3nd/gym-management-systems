@@ -2,6 +2,8 @@ from http import HTTPStatus
 from typing import Any
 
 from fastapi import APIRouter, Response
+from fastapi.responses import StreamingResponse
+from fastapi.sse import EventSourceResponse
 
 from app.core.error_schemas import ErrorResponse
 
@@ -40,6 +42,22 @@ async def read_current_visit(
     visit_code: VisitCode, service: CurrentVisitServiceDep
 ) -> PublicVisitRead:
     return await service.read(visit_code)
+
+
+@router.get(
+    "/current/events",
+    # Not EventSourceResponse: FastAPI then answers 200 before this function can refuse
+    response_class=StreamingResponse,
+    summary="Watch this phone's visit for changes",
+    responses={
+        404: NOT_FOUND,
+        429: {"model": ErrorResponse, "description": "`rate_limited`"},
+    },
+)
+async def watch_current_visit(
+    visit_code: VisitCode, service: CurrentVisitServiceDep
+) -> EventSourceResponse:
+    return EventSourceResponse(await service.watch(visit_code))
 
 
 @router.post(

@@ -12,19 +12,19 @@ from app.core.rate_limit import RateLimit, enforce_rate_limit, from_this_client
 # Longer than any of the paths takes, and well under the 2 seconds a check-in may take
 ANSWER_SECONDS = 0.5
 WINDOW = timedelta(minutes=15)
-FORMS_PER_NUMBER = 5
+FORMS_PER_EMAIL = 5
 # People in the gym share its Wi-Fi, so one address is many phones
 FORMS_PER_ADDRESS = 40
 
 
-async def enforce_form_limits(session: AsyncSession, contact_number: str) -> None:
-    """Raise `RateLimitedError` after too many forms for one number or from one address."""
+async def enforce_form_limits(session: AsyncSession, email: str) -> None:
+    """Raise `RateLimitedError` after too many forms for one email or from one address."""
     is_form = AuditEvent.changes["method"].astext == VisitMethod.QR_FORM.value
-    is_number = AuditEvent.changes["contact_number"].astext == contact_number
+    is_email = AuditEvent.changes["email"].astext == email
     # A form is recorded as one of these two
     for action in (VisitAction.REQUEST, VisitAction.CHECK_IN):
-        per_number = RateLimit(action.value, FORMS_PER_NUMBER, WINDOW)
-        await enforce_rate_limit(session, per_number, is_form, is_number)
+        per_email = RateLimit(action.value, FORMS_PER_EMAIL, WINDOW)
+        await enforce_rate_limit(session, per_email, is_form, is_email)
         per_address = RateLimit(action.value, FORMS_PER_ADDRESS, WINDOW)
         await enforce_rate_limit(session, per_address, is_form, from_this_client())
 

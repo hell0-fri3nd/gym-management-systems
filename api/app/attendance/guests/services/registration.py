@@ -22,11 +22,14 @@ class GuestService:
         self.session = session
 
     async def create(self, details: GuestCreate) -> UUID:
-        """Save a new guest and return the id. Raises `ConflictError` when the number is taken."""
+        """Save a new guest and return the id.
+
+        Raises `ConflictError` when the email or the contact number is taken.
+        """
         guest = Guest(
             name=details.name,
-            contact_number=details.contact_number,
             email=details.email,
+            contact_number=details.contact_number,
             consented_at=utc_now(),
         )
         self.session.add(guest)
@@ -34,15 +37,18 @@ class GuestService:
             await self.session.flush()
         except IntegrityError as error:
             raise ConflictError(
-                "guest_already_exists", "This contact number is already saved."
+                "guest_already_exists", "This email or contact number is already saved."
             ) from error
-        self._record("guest.create", guest, ["name", "contact_number", "email", "consented_at"])
+        self._record("guest.create", guest, ["name", "email", "contact_number", "consented_at"])
         return guest.id
 
     async def update(self, guest_id: UUID, details: GuestCreate) -> None:
-        """Correct a guest's name and email, as typed by Staff. Raises `NotFoundError`."""
+        """Correct a guest's name and contact number, as typed by Staff. Raises `NotFoundError`."""
         guest = await self._get(guest_id)
-        typed = {"name": details.name, "email": details.email or guest.email}
+        typed = {
+            "name": details.name,
+            "contact_number": details.contact_number or guest.contact_number,
+        }
         changed = [field for field, value in typed.items() if getattr(guest, field) != value]
         if not changed:
             return

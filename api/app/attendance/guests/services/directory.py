@@ -13,8 +13,8 @@ from ..models import Guest
 class GuestSummary:
     id: UUID
     name: str
-    contact_number: str
-    email: str | None
+    email: str
+    contact_number: str | None
     member_user_id: UUID | None
 
 
@@ -34,6 +34,10 @@ class GuestDirectory:
             return {}
         return {guest.id: guest for guest in await self._find(Guest.id.in_(guest_ids))}
 
+    async def find_by_email(self, email: str) -> GuestSummary | None:
+        """Return the guest with this email, in lowercase, or None."""
+        return next(iter(await self._find(Guest.email == email)), None)
+
     async def find_by_contact_number(self, contact_number: str) -> GuestSummary | None:
         """Return the guest with this number, or None."""
         return next(iter(await self._find(Guest.contact_number == contact_number)), None)
@@ -47,8 +51,8 @@ class GuestDirectory:
             GuestSummary(
                 id=guest.id,
                 name=guest.name,
-                contact_number=guest.contact_number,
                 email=guest.email,
+                contact_number=guest.contact_number,
                 member_user_id=guest.member_user_id,
             )
             for guest in await self.session.scalars(select(Guest).where(condition))

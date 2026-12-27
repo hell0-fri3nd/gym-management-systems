@@ -6,7 +6,7 @@ from app.attendance.visit_events import (
     VisitAction,
     VisitMark,
     VisitReader,
-    lock_numbers,
+    lock_contacts,
     record_visit,
 )
 from app.core.clock import MANILA, at_manila, manila_today, utc_now
@@ -28,7 +28,7 @@ class VisitClosing:
         """Record `visit.close` on each open visit whose day is over. Returns how many."""
         if not (due := await self._list_due()):
             return 0
-        await lock_numbers(self.session, *(visit.contact_number for visit in due))
+        await lock_contacts(self.session, *(contact for visit in due for contact in visit.contacts))
         # Read again: some may have checked out while this waited for the locks
         locked = {visit.id for visit in due}
         still_open = [visit for visit in await self._list_due() if visit.id in locked]

@@ -5,6 +5,7 @@ from app.attendance.visit_events import Person, Visit, VisitMethod, find_earlier
 
 from ..schemas import VisitPersonRead, VisitRead
 from ..schemas.responses import VisitHandlerRead, VisitWarningRead
+from .saved_people import SavedPerson
 
 
 def for_member(visit: Visit) -> VisitRead:
@@ -29,6 +30,15 @@ def to_person(person: Person | None, names: dict[UUID, str]) -> VisitPersonRead 
         id=person.id,
         name=names.get(person.id, person.name),
     )
+
+
+def to_saved_person(saved: SavedPerson) -> VisitPersonRead | None:
+    """Return the member, or else the guest, or None."""
+    if saved.member:
+        return VisitPersonRead(type="member", id=saved.member.id, name=saved.member.name)
+    if saved.guest:
+        return VisitPersonRead(type="guest", id=saved.guest.id, name=saved.guest.name)
+    return None
 
 
 def to_handler(user_id: UUID | None, names: dict[UUID, str]) -> VisitHandlerRead | None:

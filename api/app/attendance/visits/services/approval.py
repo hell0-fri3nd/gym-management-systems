@@ -10,7 +10,7 @@ from app.attendance.visit_events import (
     VisitMark,
     VisitReader,
     VisitState,
-    lock_numbers,
+    lock_contacts,
     record_visit,
 )
 from app.core.database import SessionDep
@@ -47,11 +47,11 @@ class VisitApprovalService:
         """
         require_role(self.user, Role.STAFF, Role.ADMIN)
         people = self.admission.people
-        numbers = [(await self._get(visit_id)).contact_number]
+        contacts = [*(await self._get(visit_id)).contacts]
         member = await people.get_member(body.member_user_id) if body.member_user_id else None
         if member:
-            numbers.append(member.contact_number)
-        await lock_numbers(self.session, *numbers)
+            contacts += [member.email, member.contact_number]
+        await lock_contacts(self.session, *contacts)
         # Read again: someone else may have settled it while this waited for the lock
         visit = await self._get(visit_id)
         if visit.state is not VisitState.WAITING:
@@ -67,7 +67,7 @@ class VisitApprovalService:
 
     async def _refuse_second_visit(self, visit: Visit, person: Person) -> None:
         others = [other for other in await self.reader.list_recent() if other.id != visit.id]
-        refuse_if_present(find_open_visit(others, visit.contact_number, person.id))
+        refuse_if_present(find_open_visit(others, visit.email, person.id))
 
     async def _get(self, visit_id: UUID) -> Visit:
         if (visit := await self.reader.find_recent(visit_id)) is None:

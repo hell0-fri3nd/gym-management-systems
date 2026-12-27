@@ -34,7 +34,7 @@ def find_earlier_check_in(visit: Visit, visits: Iterable[Visit]) -> datetime | N
         if other.checked_in_at
         and other.id != visit.id
         and other.is_counted
-        and other.is_of(visit.contact_number, person_id)
+        and other.is_of(visit.email, person_id)
         and moment - REPEAT_WINDOW <= other.checked_in_at <= moment
     ]
     return max(earlier, default=None)
@@ -53,7 +53,8 @@ def _build_visit(events: Sequence[AuditEvent], day_start: datetime) -> Visit:
     return Visit(
         id=UUID(details["visit_id"]),
         state=VisitState.CLOSED if is_stale else state,
-        contact_number=details["contact_number"],
+        email=details.get("email"),
+        contact_number=details.get("contact_number"),
         method=details["method"],
         name=names[-1] if names else "",
         typed_name=names[0] if names else "",

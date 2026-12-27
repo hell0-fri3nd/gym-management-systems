@@ -95,6 +95,8 @@ its known addresses. Without that, limits and logs would see one client.
   Limited per email and client address (FR-14)
 - **Visit code:** 256-bit random, stored as a hash, worthless after check-out. It alone allows a
   public check-out (FR-14)
+- **Live updates:** an event carries no name, id or state; the page reads the data again with its own
+  permission. A phone hears only of its own visit. At most 200 streams per process (FR-14, FR-16)
 - **Password links:** signed, never stored, once, 24 hours. The link carries the user's id, when it ends
   and an HMAC-SHA256 over both plus the user's `password_hash`, `password_changed_at`, `email` and
   `contact_number`, so setting the password ends every older link. The key is a setting used for nothing

@@ -76,7 +76,7 @@ GET /api/v1/purchase-orders?page=1&size=20&sort=-created_at&status=open
 1. Requires a valid access token, except `GET /api/v1/health`, `POST` to `/auth/sign-in`,
    `/auth/refresh`, `/auth/refresh/pin` and `/auth/sign-out`, and the endpoints marked Public
 2. Checks permission in the service before acting, not only in the router
-3. Takes and returns Pydantic models — `response_model` is always declared
+3. Takes and returns Pydantic models — `response_model` is always declared, except on an SSE stream
 4. Never returns a SQLAlchemy model or an internal id the client does not need, and never a
    token except from the endpoints named under Authentication endpoints
 5. Writes an `audit_events` row on create, update, delete and named actions
@@ -144,10 +144,13 @@ Paths are under `/api/v1`. "Signed in" is every role; "own" is enforced by the s
 | `POST` | `/payments/{id}/cancel` | Admin password and reason (FR-12) | Admin; Staff with an Admin's password |
 | `POST` | `/public/visits` | Send the form; returns a visit code (FR-14) | Public |
 | `GET` `POST` | `/public/visits/current`, `/public/visits/current/check-out` | This phone's visit, by its code (FR-14) | Public |
+| `GET` | `/public/visits/current/events` | SSE: `changed` when this phone's visit changes, by its code (FR-14) | Public |
 | `GET` | `/public/gym-status` | Open or closed, how busy, peak hours (FR-18) | Public |
-| `POST` | `/visits/scan` | Check in or out in the app (FR-15) | Member |
+| `GET` `POST` | `/visits/current`, `/visits/current/cancel`, `/visits/current/check-out` | Own open visit; ask Staff to check in; cancel the request; check out (FR-15) | Member own |
+| `GET` | `/visits/current/events` | SSE: `changed` when the member's own open visit changes (FR-15) | Member own |
 | `GET` `POST` | `/visits` | Waiting, done today, history; check in by name or walk-in (FR-16, FR-17) | Staff, Admin; `GET` own |
 | `POST` | `/visits/{id}/check-in`, `/check-out`, `/undo` | Settle a visit; `{id}` is its `visit_id`. `check-in` may name the member a guest turned out to be (FR-16) | Staff, Admin |
+| `GET` | `/visits/events` | SSE: `changed` when any visit changes, to read the Waiting list again (FR-16) | Staff, Admin |
 | `GET` | `/visits/summary` | Totals and streak (FR-17) | Member own |
 | `GET` `PUT` | `/opening-hours` | Hours and holidays (FR-26) | Signed in; `PUT` Admin |
 | `GET` | `/coaches`, `/coaches/{id}/slots` | Coaches and open times (FR-20) | Signed in |

@@ -21,13 +21,13 @@ def visit_not_found() -> NotFoundError:
 
 
 def find_open_visit(
-    visits: Iterable[Visit], contact_number: str, person_id: UUID | None = None
+    visits: Iterable[Visit], email: str | None, person_id: UUID | None = None
 ) -> Visit | None:
-    """Return the open visit of this number or person, or None. Call it under the lock.
+    """Return the open visit of this email or person, or None. Call it under the lock.
 
-    Someone already in the gym comes before a form still waiting under another number.
+    Someone already in the gym comes before a form still waiting under another email.
     """
-    found = [visit for visit in visits if visit.is_open and visit.is_of(contact_number, person_id)]
+    found = [visit for visit in visits if visit.is_open and visit.is_of(email, person_id)]
     return max(found, key=lambda visit: visit.is_present, default=None)
 
 

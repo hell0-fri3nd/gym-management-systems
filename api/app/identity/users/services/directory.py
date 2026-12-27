@@ -8,7 +8,7 @@ from sqlalchemy import ColumnElement
 from app.core.database import SessionDep
 from app.core.security import Role
 
-from .._queries import has_any_role, matches_text, select_users
+from .._queries import has_any_role, select_users
 from ..models import User
 from ..values import UserSummary
 
@@ -29,17 +29,13 @@ class UserDirectory:
             return {}
         return {user.id: user for user in await self._list(User.id.in_(set(user_ids)))}
 
+    async def find_by_email(self, email: str) -> UserSummary | None:
+        """Return whose email this is, in lowercase, or None."""
+        return next(iter(await self._list(User.email == email)), None)
+
     async def find_by_contact_number(self, contact_number: str) -> UserSummary | None:
         """Return whose contact number this is, or None."""
         return next(iter(await self._list(User.contact_number == contact_number)), None)
-
-    async def search_members(self, text: str, limit: int = 20) -> list[UserSummary]:
-        """Find members by part of their name, contact number or account number."""
-        if not text.strip():
-            return []
-        return await self._list(
-            User.account_number.is_not(None), matches_text(text), limit=limit
-        )
 
     async def list_with_role(self, role: Role, *, only_active: bool = True) -> list[UserSummary]:
         """Return everyone with the role, by name."""
@@ -48,10 +44,8 @@ class UserDirectory:
             matches.append(User.is_active.is_(True))
         return await self._list(*matches)
 
-    async def _list(
-        self, *matches: ColumnElement[bool], limit: int | None = None
-    ) -> list[UserSummary]:
-        statement = select_users().where(*matches).order_by(User.name, User.id).limit(limit)
+    async def _list(self, *matches: ColumnElement[bool]) -> list[UserSummary]:
+        statement = select_users().where(*matches).order_by(User.name, User.id)
         rows = (await self.session.execute(statement)).all()
         return [_to_summary(user, roles) for user, roles in rows]
 

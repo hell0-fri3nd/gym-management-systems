@@ -16,7 +16,8 @@ class VisitMark:
     """What the events of one visit keep. `name` is the name typed on the form."""
 
     visit_id: UUID
-    contact_number: str
+    email: str | None
+    contact_number: str | None
     method: VisitMethod
     person: Person | None = None
     name: str | None = None
@@ -30,6 +31,7 @@ class VisitMark:
         """Continue a visit, as the person Staff just confirmed when one is given."""
         return cls(
             visit_id=visit.id,
+            email=visit.email,
             contact_number=visit.contact_number,
             method=VisitMethod(visit.method),
             person=person or visit.person,
@@ -44,6 +46,7 @@ class VisitMark:
         """Return what goes in `changes`, without the empty values."""
         details = {
             "visit_id": str(self.visit_id),
+            "email": self.email,
             "contact_number": self.contact_number,
             "method": self.method.value,
             "payment_id": str(self.payment_id) if self.payment_id else None,

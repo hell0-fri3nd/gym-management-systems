@@ -22,7 +22,9 @@ class Visit:
 
     id: UUID
     state: VisitState
-    contact_number: str
+    # None for a member whose account has no email
+    email: str | None
+    contact_number: str | None
     method: str
     name: str
     typed_name: str
@@ -33,7 +35,7 @@ class Visit:
     checked_out_at: datetime | None
     payment_id: UUID | None
     handled_by_user_id: UUID | None
-    # A form sent for a number that already had an open visit. Only its own phone ever sees it
+    # A form sent for an email that already had an open visit. Only its own phone ever sees it
     is_duplicate: bool
     # It has an event that ended it. False on a visit of an earlier day the job did not close yet
     is_settled: bool
@@ -51,7 +53,12 @@ class Visit:
         """Say whether it is a real visit: checked in, and not undone."""
         return self.checked_in_at is not None and self.state is not VisitState.UNDONE
 
-    def is_of(self, contact_number: str, person_id: UUID | None = None) -> bool:
-        """Say whether it belongs to this number or person."""
+    @property
+    def contacts(self) -> tuple[str | None, str | None]:
+        """Return what to lock before changing it."""
+        return self.email, self.contact_number
+
+    def is_of(self, email: str | None, person_id: UUID | None = None) -> bool:
+        """Say whether it belongs to this email or person."""
         is_person = self.person is not None and self.person.id == person_id
-        return self.contact_number == contact_number or is_person
+        return is_person or (email is not None and self.email == email)

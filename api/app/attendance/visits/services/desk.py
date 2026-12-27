@@ -9,7 +9,7 @@ from app.attendance.visit_events import (
     VisitMark,
     VisitMethod,
     VisitReader,
-    lock_numbers,
+    lock_contacts,
     record_visit,
 )
 from app.core.clock import utc_now
@@ -45,8 +45,8 @@ class DeskCheckInService:
         Raises `NotFoundError`, and `ConflictError` when already in or nothing covers the visit.
         """
         require_role(self.user, Role.STAFF, Role.ADMIN)
-        person, contact_number = await self._identify(body)
-        waiting = find_open_visit(await self.reader.list_recent(), contact_number, person.id)
+        person, email, contact_number = await self._identify(body)
+        waiting = find_open_visit(await self.reader.list_recent(), email, person.id)
         refuse_if_present(waiting)
         waiting = continue_or_replace(self.session, waiting, person)
         mark = (
@@ -54,6 +54,7 @@ class DeskCheckInService:
             if waiting
             else VisitMark(
                 visit_id=uuid4(),
+                email=email,
                 contact_number=contact_number,
                 method=VisitMethod.STAFF,
                 person=person,
@@ -75,14 +76,14 @@ class DeskCheckInService:
         elif is_new:
             record_visit(self.session, VisitAction.REQUEST, mark)
 
-    async def _identify(self, body: VisitCreate) -> tuple[Person, str]:
-        """Return the person and their number, with the number locked."""
+    async def _identify(self, body: VisitCreate) -> tuple[Person, str | None, str | None]:
+        """Return the person, their email and their number, with both locked."""
         people = self.admission.people
-        if body.guest:
-            await lock_numbers(self.session, body.guest.contact_number)
-            return await people.save_guest(body.guest), body.guest.contact_number
+        if guest := body.guest:
+            await lock_contacts(self.session, guest.email, guest.contact_number)
+            return await people.save_guest(guest), guest.email, guest.contact_number
         if body.member_user_id is None:
             raise ValueError("VisitCreate holds a member or a guest")
         member = await people.get_member(body.member_user_id)
-        await lock_numbers(self.session, member.contact_number)
-        return as_person(member), member.contact_number
+        await lock_contacts(self.session, member.email, member.contact_number)
+        return as_person(member), member.email, member.contact_number

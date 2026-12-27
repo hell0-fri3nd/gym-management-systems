@@ -19,7 +19,7 @@ class GuestCreate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    contact_number: ContactNumber
+    email: LowercaseEmail
     name: FullName
-    email: LowercaseEmail | None = None
+    contact_number: ContactNumber | None = None
     has_consented: Literal[True]

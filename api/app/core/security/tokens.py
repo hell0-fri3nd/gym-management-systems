@@ -12,12 +12,15 @@ from app.core.exceptions import UnauthenticatedError
 ALGORITHM = "HS256"
 ACCESS_TOKEN_LIFETIME = timedelta(minutes=15)
 REFRESH_TOKEN_LIFETIME = timedelta(days=7)
+# Longer than the gym is open in one day
+DISPLAY_TOKEN_LIFETIME = timedelta(hours=18)
 REQUIRED_CLAIMS = ["exp", "iat", "sub", "sid", "type", "iss", "aud"]
 
 
 class TokenType(StrEnum):
     ACCESS = "access"
     REFRESH = "refresh"
+    DISPLAY = "display"
 
 
 class AccessTokenClaims(BaseModel):
@@ -45,6 +48,12 @@ def create_refresh_token(user_id: UUID, session_id: UUID) -> tuple[str, datetime
     return _encode(claims, TokenType.REFRESH, REFRESH_TOKEN_LIFETIME)
 
 
+def create_display_token(user_id: UUID, session_id: UUID) -> tuple[str, datetime]:
+    """Return a signed token that only reads the gym's QR code, and when it expires."""
+    claims = {"sub": str(user_id), "sid": str(session_id)}
+    return _encode(claims, TokenType.DISPLAY, DISPLAY_TOKEN_LIFETIME)
+
+
 def decode_access_token(token: str) -> AccessTokenClaims:
     """Return the token's claims. Raises `UnauthenticatedError` when it is not valid."""
     try:
@@ -63,6 +72,16 @@ def decode_refresh_token(token: str) -> RefreshTokenClaims:
         return RefreshTokenClaims.model_validate(_decode(token, TokenType.REFRESH))
     except (jwt.PyJWTError, ValidationError) as error:
         raise UnauthenticatedError("invalid_refresh_token", "Please sign in again.") from error
+
+
+def decode_display_token(token: str) -> None:
+    """Raise `UnauthenticatedError` unless the token may read the gym's QR code."""
+    try:
+        _decode(token, TokenType.DISPLAY)
+    except jwt.PyJWTError as error:
+        raise UnauthenticatedError(
+            "invalid_display_token", "Please start this screen again."
+        ) from error
 
 
 def _encode(
