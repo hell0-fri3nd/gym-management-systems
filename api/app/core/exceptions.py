@@ -25,3 +25,18 @@ class PermissionDeniedError(AppError):
     def __init__(self, permission: str) -> None:
         super().__init__("permission_denied", "You are not allowed to do this.")
         self.permission = permission
+
+
+class InvalidValueError(AppError):
+    """One field is well formed, but a business rule refuses its value."""
+
+    def __init__(self, code: str, message: str, field: str) -> None:
+        super().__init__(code, message)
+        self.field = field
+
+
+class RateLimitedError(AppError):
+    """Too many tries in a short time."""
+
+    def __init__(self) -> None:
+        super().__init__("rate_limited", "Too many tries. Please wait a few minutes.")

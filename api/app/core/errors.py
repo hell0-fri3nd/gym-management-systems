@@ -12,8 +12,10 @@ from app.core.error_schemas import ErrorBody, ErrorDetail, ErrorResponse
 from app.core.exceptions import (
     AppError,
     ConflictError,
+    InvalidValueError,
     NotFoundError,
     PermissionDeniedError,
+    RateLimitedError,
     UnauthenticatedError,
 )
 from app.core.middleware import response_headers
@@ -23,6 +25,8 @@ STATUS_BY_ERROR: dict[type[AppError], HTTPStatus] = {
     ConflictError: HTTPStatus.CONFLICT,
     UnauthenticatedError: HTTPStatus.UNAUTHORIZED,
     PermissionDeniedError: HTTPStatus.FORBIDDEN,
+    InvalidValueError: HTTPStatus.UNPROCESSABLE_ENTITY,
+    RateLimitedError: HTTPStatus.TOO_MANY_REQUESTS,
 }
 
 COMMON_RESPONSES: dict[int | str, dict[str, Any]] = {
@@ -51,7 +55,10 @@ async def _handle_app_error(_: Request, error: AppError) -> JSONResponse:
         )
     status = next(status for kind, status in STATUS_BY_ERROR.items() if isinstance(error, kind))
     headers = {"WWW-Authenticate": "Bearer"} if status == HTTPStatus.UNAUTHORIZED else {}
-    return _respond(status, ErrorBody(code=error.code, message=error.message), headers)
+    body = ErrorBody(code=error.code, message=error.message)
+    if isinstance(error, InvalidValueError):
+        body.details = [ErrorDetail(field=error.field, issue=error.message)]
+    return _respond(status, body, headers)
 
 
 async def _handle_validation_error(_: Request, error: RequestValidationError) -> JSONResponse:

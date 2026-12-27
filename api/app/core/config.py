@@ -4,7 +4,7 @@ from functools import cache
 from pathlib import Path
 from typing import Annotated
 
-from pydantic import Field, IPvAnyNetwork, SecretStr
+from pydantic import EmailStr, Field, IPvAnyNetwork, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 API_ROOT = Path(__file__).resolve().parents[2]
@@ -18,7 +18,10 @@ class Environment(StrEnum):
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=API_ROOT.parent / ".env", extra="ignore", hide_input_in_errors=True
+        env_file=API_ROOT.parent / ".env",
+        env_ignore_empty=True,
+        extra="ignore",
+        hide_input_in_errors=True,
     )
 
     environment: Environment
@@ -27,6 +30,16 @@ class Settings(BaseSettings):
     jwt_issuer: Annotated[str, Field(min_length=1)]
     jwt_audience: Annotated[str, Field(min_length=1)]
     jwt_secret: Annotated[SecretStr, Field(min_length=32)]
+
+    # The Admin that `alembic upgrade head` creates. Read by that revision only
+    admin_email: EmailStr | None = None
+    admin_password: Annotated[SecretStr, Field(min_length=12, max_length=128)] | None = None
+
+    # Optional until used: set-password links, and the Facebook webhook
+    password_link_secret: Annotated[SecretStr, Field(min_length=32)] | None = None
+    web_url: str | None = None
+    facebook_app_secret: SecretStr | None = None
+    facebook_verify_token: SecretStr | None = None
 
     trusted_proxies: list[IPvAnyNetwork] = []
     max_request_bytes: Annotated[int, Field(gt=0)] = 1_048_576
