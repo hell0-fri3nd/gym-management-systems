@@ -2,6 +2,7 @@ from typing import Annotated
 
 from fastapi import Depends
 
-from .services import CalculationService
+from .services import BmiService, TdeeService
 
-CalculationServiceDep = Annotated[CalculationService, Depends()]
+BmiServiceDep = Annotated[BmiService, Depends()]
+TdeeServiceDep = Annotated[TdeeService, Depends()]
