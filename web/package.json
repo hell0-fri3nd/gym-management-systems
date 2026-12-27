@@ -6,16 +6,18 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "lint:unused": "knip",
+    "test:api": "playwright test --config playwright.api.config.ts"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
-    "date-fns": "^4.4.0",
     "input-otp": "^1.5.0",
     "lucide-react": "^1.96.0",
     "next": "16.5.3",
     "next-themes": "^0.4.6",
+    "qrcode.react": "^4.2.0",
     "radix-ui": "^1.10.1",
     "react": "19.3.1",
     "react-day-picker": "^10.0.3",
@@ -29,12 +31,14 @@
     "zustand": "^5.1.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "knip": "^6.59.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   }

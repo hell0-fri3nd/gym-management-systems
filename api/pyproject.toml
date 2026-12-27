@@ -19,6 +19,7 @@ dev = [
     "httpx>=0.28",
     "pytest>=8.3",
     "ruff>=0.9",
+    "vulture (>=2.16,<3.0)",
 ]
 
 [tool.poetry]
@@ -31,7 +32,35 @@ entrypoint = "app.main:app"
 testpaths = ["tests"]
 pythonpath = ["."]
 
+[tool.vulture]
+paths = ["app"]
+# Schema fields are read by Pydantic, never by name
+exclude = ["*schemas*"]
+min_confidence = 60
+ignore_decorators = [
+    "@router.*",
+    "@model_validator",
+    "@field_validator",
+    "@event.listens_for",
+]
+ignore_names = [
+    # Called by Python or read by a library
+    "__getattr__", "cls", "disabled", "metadata", "model_config",
+    # Values and settings: chosen in .env, sent by a client or read by a migration
+    "CASH", "GCASH", "CRITICAL", "STAGING", "PRODUCTION", "admin_email", "admin_password",
+    # Columns: written or read by the database and the response schemas
+    "actor_email", "actor_role", "answer_schedule", "created_by", "deleted_by", "geo_city",
+    "geo_country", "height_cm", "http_method", "http_path", "http_status",
+    "is_handover_on_doubt", "is_handover_on_request", "is_handover_on_sensitive",
+    "occurred_date", "occurred_time", "page_path", "recorded_at", "send_time", "source",
+    "version", "weight_kg",
+    # Scheduled jobs that still need a job runner. Remove these once one calls them
+    "close_open_visits", "send_due",
+]
+
 [tool.ruff]
+# Ruff also formats the code samples in Markdown, and the context is changed only by hand
+extend-exclude = ["context"]
 line-length = 100
 target-version = "py312"
 
