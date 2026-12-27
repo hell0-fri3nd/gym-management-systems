@@ -43,6 +43,9 @@ class PageConnectionService:
             self.session.add(connection)
         elif connection.is_connected:
             raise _already_connected()
+        elif connection.first_message == _first_message(connection.page_name):
+            # Never edited, so it follows the new Page's name
+            connection.first_message = _first_message(data.page_name)
         connection.page_id = data.page_id
         connection.page_name = data.page_name
         connection.token_reference = data.token_reference
