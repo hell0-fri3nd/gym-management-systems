@@ -21,6 +21,7 @@ In `components/custom/`. Add a row when a component moves here.
 | `CustomNotificationList`, `CustomHeaderNotifications` | The bell and its list; picks the list for the dashboard shown |
 | `CustomEmptyState`, `CustomErrorState`, `CustomPageSkeleton` | Empty, failed and loading states |
 | `CustomLogoMark` | The five-bar mark |
+| `CustomSiteFooter` | Name, tagline and version at the foot of the signed-in, sign-in and `/attend` pages; not on `/qr` |
 | `CustomThemeProvider`, `CustomThemeSwitch` | Light, dark, or same as the device: three buttons, in the user menu and on sign-in |
 | `CustomGymNowPanel` | How busy the gym is, beside sign-in; always dark |
 | `CustomPeakHours`, `CustomRenewalRow` | Peak hours chart; one member due for renewal |

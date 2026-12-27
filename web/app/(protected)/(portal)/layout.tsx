@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import CustomAppHeader from '@/components/custom/custom-app-header';
 import CustomAppShell from '@/components/custom/custom-app-shell';
+import CustomSiteFooter from '@/components/custom/custom-site-footer';
 import { notificationData } from '@/data/notification';
 
 type PortalLayoutProps = {
@@ -17,7 +18,10 @@ const PortalLayout = async ({ children }: PortalLayoutProps) => {
   ]);
 
   return (
-    <CustomAppShell header={<CustomAppHeader notifications={{ admin, staff, coach, member }} />}>
+    <CustomAppShell
+      header={<CustomAppHeader notifications={{ admin, staff, coach, member }} />}
+      footer={<CustomSiteFooter />}
+    >
       {children}
     </CustomAppShell>
   );

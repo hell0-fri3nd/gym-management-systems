@@ -17,9 +17,10 @@ const SIDEBAR_STILL =
 type CustomAppShellProps = {
   children: ReactNode;
   header: ReactNode;
+  footer: ReactNode;
 };
 
-const CustomAppShell = ({ children, header }: CustomAppShellProps) => {
+const CustomAppShell = ({ children, header, footer }: CustomAppShellProps) => {
   const isSidebarOpen = useUiStore((state) => state.isSidebarOpen);
   const hasToggledSidebar = useUiStore((state) => state.hasToggledSidebar);
   const setSidebarOpen = useUiStore((state) => state.setSidebarOpen);
@@ -49,6 +50,7 @@ const CustomAppShell = ({ children, header }: CustomAppShellProps) => {
         >
           {children}
         </div>
+        {footer}
         <CustomTabBar />
       </SidebarInset>
     </SidebarProvider>
