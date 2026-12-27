@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/hell0-fri3nd/gym-management-systems/actions/workflows/ci.yml/badge.svg)](https://github.com/hell0-fri3nd/gym-management-systems/actions/workflows/ci.yml)
 
-A web system for one gym to manage its members, memberships, payments and attendance in one place.
+A web application for one gym to manage its members, memberships, payments and attendance in one place.
 Staff see whose membership is due and renew it at the desk, and people check in by scanning the
 gym's QR code with their phone.
 
@@ -10,17 +10,30 @@ gym's QR code with their phone.
 
 ## Contents
 
-- [Features](#features)
-- [Screenshots](#screenshots)
-- [Tech stack](#tech-stack)
-- [Getting started](#getting-started)
-- [Project structure](#project-structure)
-- [Lint](#lint)
-- [Tests](#tests)
-- [CI](#ci)
-- [Known limitations](#known-limitations)
-- [Documentation](#documentation)
-- [Contributing](#contributing)
+- [Gym Management System](#gym-management-system)
+  - [Contents](#contents)
+  - [Features](#features)
+  - [Screenshots](#screenshots)
+  - [Tech stack](#tech-stack)
+  - [Getting started](#getting-started)
+    - [You need](#you-need)
+    - [1. Get the code](#1-get-the-code)
+    - [2. Fill in `.env`](#2-fill-in-env)
+    - [3. Start the database](#3-start-the-database)
+    - [4. Start the API](#4-start-the-api)
+    - [5. Start the web app](#5-start-the-web-app)
+    - [Run with Docker](#run-with-docker)
+    - [Default Admin](#default-admin)
+    - [Sample accounts](#sample-accounts)
+    - [Reset the database with sample data](#reset-the-database-with-sample-data)
+  - [Project structure](#project-structure)
+  - [Lint](#lint)
+  - [Tests](#tests)
+    - [Test results](#test-results)
+  - [CI](#ci)
+  - [Known limitations](#known-limitations)
+  - [Documentation](#documentation)
+  - [Contributing](#contributing)
 
 ## Features
 
@@ -173,6 +186,17 @@ into the images, so run the command again after a change.
 
 `POSTGRES_PASSWORD` must have no special characters here, such as `@`, `/` or `#`.
 
+### Default Admin
+
+For local development only. `poetry run alembic upgrade head`, in `api/`, creates this account from
+`ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` when no account has that email.
+
+| Email | Password | PIN |
+|-------|----------|-----|
+| `lisboamillen@gmail.com` | `@HelloFriend2027` | Set at first sign-in: `123456` |
+
+Use a different password in every other environment.
+
 ### Sample accounts
 
 To try the other roles, run this in `api/`. It asks for one password for all four accounts and a PIN
@@ -182,7 +206,15 @@ for Staff, and works in development only.
 poetry run python -m app.identity.seed_accounts
 ```
 
-It creates `admin@example.com`, `staff@example.com`, `coach@example.com` and `member@example.com`.
+The defaults for local development are below. Give the command the same `E2E_PASSWORD` and `E2E_PIN` as
+in `.env`, so they match the tests and the reset command. Use `123456` too where you set the PIN yourself.
+
+| Role | Email | Password | PIN |
+|------|-------|----------|-----|
+| Admin | `admin@example.com` | `@HelloFriend2027` | Set at first sign-in |
+| Staff | `staff@example.com` | `@HelloFriend2027` | `123456` |
+| Coach | `coach@example.com` | `@HelloFriend2027` | Set at first sign-in |
+| Member | `member@example.com` | `@HelloFriend2027` | Set at first sign-in |
 
 ### Reset the database with sample data
 
