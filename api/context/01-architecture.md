@@ -7,20 +7,27 @@ These steps are for a person. An agent writes the files and **does not run** the
 see [AGENTS.md](../../AGENTS.md).
 
 <!-- open: numbered steps with the exact commands — package manager and Python version, dependencies, the order to write core/, environment file, local database, migrations, running in development and production, the checks before a change is done -->
-1. Install `uv`; `uv init` with Python 3.12, `uv add` the stack below, commit `uv.lock` (default)
+1. Install Python 3.12+ and Poetry 2.2+; `poetry install` from `pyproject.toml`, commit `poetry.lock`. Add a library with `poetry add`
 2. Write `core/`: `config`, `models`, `database`, `exceptions`, `errors`, `security`, `audit`, `pagination`
-3. Copy `.env.example` to `.env`. Create an RS256 key pair with `openssl`, one per environment, never committed (default)
+3. Copy the root `.env.example` to `.env`, one file for the database and the API. Create `JWT_SECRET` with `openssl rand -hex 32`, one per environment, never committed
 4. `docker compose up -d` for PostgreSQL (default)
-5. `uv run alembic init -t async alembic`, then `alembic revision --autogenerate` and `alembic upgrade head`
+5. `poetry run alembic upgrade head`. A new revision: `poetry run alembic revision --autogenerate -m "<what changes>"`
 6. Create the first Admin with a command that asks for the password (default)
-7. `uv run fastapi dev app/main.py`; in production `uv run fastapi run app/main.py`
-8. Before a change is done: `ruff format`, `ruff check`, `pytest`
+7. `poetry run fastapi dev app/main.py`; in production `poetry run fastapi run app/main.py`
+8. Before a change is done: `poetry run ruff format`, `poetry run ruff check`, `poetry run pytest`
 
 ## Project-specific decisions
 <!-- open: decisions that differ from or add to the sections below — the ORM if not SQLAlchemy, background jobs, caching, file storage, external clients -->
 | Concern | Decision | Reason |
 |---------|----------|--------|
-| Sign-in | `/auth/sign-in` takes `identifier` (email or contact number) in place of `email`; `/auth/sign-in/pin` issues the same tokens | FR-1, FR-2 |
+| Sign-in | `/auth/sign-in` takes `identifier` (email or contact number) in place of `email` | FR-1 |
+| Token signing | HS256 with one secret, `JWT_SECRET`. Only the API signs and checks tokens. Changing it signs everyone out | Owner's decision: simple to generate |
+| Refresh token | A signed JWT, kept only in the web app's `HttpOnly` cookie. No `refresh_tokens` table, so one session cannot be ended by itself | Owner's decision |
+| PIN | Renews the access token of Staff already signed in. It never signs anyone in by itself | FR-2 |
+| Database schemas | One PostgreSQL schema per domain: `identity.users`. No foreign key crosses a domain; the service asks the other domain's service whether an id exists | Owner's decision |
+| Members | Columns on `identity.users`, not a table. A member's id is the user's id | Owner's decision, for now |
+| Visits | No table: worked out from `visit.*` events in `audit_events`. A visit's id is the `visit_id` in `changes` | Owner's decision |
+| `memberships.cancelled_at` | Repeats the payment's, set in the same transaction | An exclusion constraint cannot read another table |
 | Public endpoints | Those marked Public in [03](03-api-design.md) need no JWT | FR-14, FR-18, FR-26 |
 | Facebook | Calls `/messenger/webhook` directly; the only path open to the internet | FR-26 |
 | Outside calls | One client each for Facebook, text, email, push, with a timeout. A failure is recorded, never undoes the business change | Integrations |
@@ -38,6 +45,7 @@ _To be defined._
 | Framework | FastAPI |
 | Database | PostgreSQL |
 | Tables and queries | SQLAlchemy 2.0 (`Mapped` models, `select`, `AsyncSession`); SQLModel only when chosen under Project-specific decisions |
+| Database driver | `asyncpg`: `AsyncSession` needs an async driver |
 | Migrations | Alembic |
 | Validation and settings | Pydantic v2, `pydantic-settings` |
 | Tokens and passwords | PyJWT, `argon2-cffi`. The API issues and validates its own tokens |
@@ -101,17 +109,16 @@ api/
 │   │   ├── audit.py             # the one writer of audit_events
 │   │   ├── pagination.py        # Page[T], PageParams
 │   │   └── models.py            # Base with the naming convention; AuditBase: the audit columns; AuditEvent
-│   └── domains/
-│       └── <domain>/
-│           ├── __init__.py      # from .api import ROUTERS
-│           ├── api.py           # ROUTERS = [<resource>_router, ...]
-│           └── <resource>/
-│               ├── __init__.py      # public surface: router, services, schemas, dependencies (__all__)
-│               ├── router.py        # endpoints
-│               ├── schemas.py       # Pydantic classes
-│               ├── services.py      # service classes
-│               ├── dependencies.py  # dependency classes
-│               └── models.py        # SQLAlchemy models
+│   └── <domain>/                # identity, billing ... directly in app/, beside core/
+│       ├── __init__.py          # from .api import ROUTERS
+│       ├── api.py               # ROUTERS = [<resource>_router, ...]
+│       └── <resource>/
+│           ├── __init__.py      # public surface: router, services, schemas, dependencies (__all__)
+│           ├── router.py        # endpoints
+│           ├── schemas.py       # Pydantic classes
+│           ├── services.py      # service classes
+│           ├── dependencies.py  # dependency classes
+│           └── models.py        # SQLAlchemy models
 └── tests/
     ├── unit/<domain>/<resource>/
     └── integration/<domain>/<resource>/
@@ -168,9 +175,9 @@ Rules:
 - All configuration comes from environment variables through one `Settings` class in
   `core/config.py`. Nothing reads `os.environ` directly
 - Secrets — such as the database URL — come only from the environment, never from code or a
-  committed file. `.env` is gitignored; `.env.example` lists every variable with no values
-- The token settings — the issuer, the audience, the private key and the public keys — are
-  environment variables too, one set per environment
+  committed file. The root `.env` is gitignored; `.env.example` lists every variable with no values
+- The token settings — the issuer, the audience and the secret — are
+  environment variables too, named `JWT_...`, one set per environment
 
 ## Authentication
 
@@ -180,24 +187,31 @@ sees a token.
 
 ```
 browser ─(httpOnly cookies)─▶ web ─(Authorization: Bearer)─▶ API
-                                                             ├─ issues, rotates and revokes tokens
+                                                             ├─ issues and renews tokens
                                                              └─ validates the access token on every request
 ```
 
 | Token | Form | Lifetime | Stored by the API |
 |-------|------|----------|-------------------|
-| Access | JWT, RS256 | 15 minutes | No |
-| Refresh | 256-bit random string, not a JWT | 7 days from sign-in | Only its SHA-256 hash, in `refresh_tokens` |
+| Access | JWT, HS256 | 15 minutes | No |
+| Refresh | JWT, HS256 | 7 days from sign-in | No |
 
-- Users, roles, passwords and refresh tokens belong to the `identity` domain. Token and
-  password functions are in `core/security.py`
-- `sub` is the user id (it fills `created_by` and `updated_by`), `roles` says what they may
-  do, and `sid` is the session: the refresh token's `family_id`
-- **Rotation:** each refresh returns a new pair and marks the old refresh token used. The new
-  one keeps the first one's expiry, so the user signs in again after 7 days
-- **Reuse:** a refresh token used a second time revokes its whole family. One used less than
-  10 seconds ago gets a new pair instead, so parallel requests do not sign the user out
-- **Sign-out, a password change, a role change and deactivation** revoke the user's refresh
-  tokens. An access token already issued works until it expires, at most 15 minutes
+- Users, roles, passwords and PINs belong to the `identity` domain. Token and password
+  functions are in `core/security/`
+- Both carry `sub`, the user id (it fills `created_by` and `updated_by`), `sid`, a random id
+  made at sign-in, and `type`, `access` or `refresh`. Only the access token carries `roles`
+- **Refresh:** checks the refresh token, then returns a new access token. The refresh token
+  itself stays the same until it expires, so the user signs in again after 7 days
+- **A refresh token is refused** when the account is turned off, or when it was issued before
+  the user's `password_changed_at` or `sessions_ended_at`. Compare in whole seconds, as `iat` does
+- **PIN:** Staff who have a PIN cannot refresh silently: `/auth/refresh` answers `401`
+  `pin_required`, and `/auth/refresh/pin` takes the refresh token and the PIN together. Everyone
+  else refreshes silently
+- **Sign-out** deletes the web app's cookies. The API only records it: a copied refresh token
+  works until it expires or is refused by the rule above
+- **"Sign out everywhere else"** sets `sessions_ended_at`; a password change sets
+  `password_changed_at`. Both return a new pair, so the current device stays signed in
+- **A role change** takes effect at the next refresh, which reads the roles again. An access
+  token already issued works until it expires, at most 15 minutes
 - The endpoints are in [03-api-design.md](03-api-design.md), the tables in
   [04-schema.md](04-schema.md), the rules in [05-security.md](05-security.md)

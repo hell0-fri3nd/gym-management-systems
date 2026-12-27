@@ -9,7 +9,7 @@ Every name is lowercase `snake_case`, never quoted, at most 63 bytes.
 
 | Object | Pattern | Example |
 |--------|---------|---------|
-| Database, schema | Domain name | `billing_db`, `inventory` |
+| Database, schema | Domain name; one schema per domain, `audit_events` in `public` | `identity`, `billing` |
 | Table | Plural noun | `purchase_orders` |
 | Junction table | Both tables, alphabetical | `roles_users` |
 | Primary key | `id`, UUID | `users.id` |
@@ -18,6 +18,7 @@ Every name is lowercase `snake_case`, never quoted, at most 63 bytes.
 | Boolean | `is_`, `has_`, `can_` | `is_active`, `can_edit` |
 | Timestamp | `_at`, `timestamptz`, UTC | `approved_at` |
 | Date | `_on` or `_date`, `date` | `expires_on`, `due_date` |
+| Time of day | `_time`, `time`, in `Asia/Manila` | `opening_time` |
 | Money | `numeric(19, 4)` with a `currency` column — never `float` | `amount` |
 | Status | `text` with a `CHECK` constraint, or a lookup table | `status` |
 | Primary key constraint | `pk_<table>` | `pk_users` |
@@ -71,7 +72,7 @@ audit event, is a fact about that moment. Store it.
 
 ## Indexes
 
-1. Every foreign key has an index, unless it is already the first column of another one
+1. Every foreign key, and every id of another domain that a query uses, has an index, unless it is already the first column of another one
 2. Other indexes answer a real query: a filter, join or sort an endpoint uses
 3. Composite order: columns compared with `=` first, then the range or sort column
 4. An index on `(a, b)` already serves `a`. Don't add `(a)`
@@ -84,15 +85,15 @@ audit event, is a fact about that moment. Store it.
 
 ## Audit columns (every table, non-negotiable)
 
-Every table except `audit_events`, `refresh_tokens` and `roles_users` carries these, by inheriting `AuditBase` in `core/models.py`:
+Every table except `audit_events` and `roles_users` carries these, by inheriting `AuditBase` in `core/models.py`:
 
 | Column | Type | Rule |
 |--------|------|------|
 | `id` | `uuid` | Primary key, generated |
 | `created_at` | `timestamptz` | Set on insert, never changed |
-| `created_by` | `uuid` | The user who created it, from the token. Never from the request body |
+| `created_by` | `uuid` | The user who created it, from the token. Never from the request body. When nobody is signed in (public form, webhook, job), a fixed system id, a constant in `core/` with no `users` row |
 | `updated_at` | `timestamptz` | Set on every update |
-| `updated_by` | `uuid` | The user who last changed it |
+| `updated_by` | `uuid` | The user who last changed it, or the system id |
 
 Only `users` also has `deleted_at` (`timestamptz`) and `deleted_by` (`uuid`), both nullable; its
 queries exclude deleted rows by default. In every other table a delete removes the row, and
@@ -185,39 +186,43 @@ registers alone is their own `created_by`.
 
 | Table | Key columns |
 |-------|-------------|
-| `users` | `email` `varchar(320)`, lowercase, unique among live rows; `name`; `password_hash` `text`; `is_active`; `password_changed_at` |
-| `roles` | `name` `varchar(32)`, unique |
+| `users` | `email` `varchar(320)`, lowercase, nullable, unique among live rows; `name`; `contact_number` `varchar(11)`, unique among live rows; `password_hash` `text`, empty until a password is set; `pin_hash`, nullable; `is_active`; `password_changed_at`; `sessions_ended_at`; `last_seen_at` |
+| `roles` | `name` `varchar(32)`, unique: `admin`, `staff`, `coach`, `member` |
 | `roles_users` | `role_id`, `user_id`, unique together |
-| `refresh_tokens` | `user_id`; `family_id` `uuid`, one per sign-in; `token_hash` `char(64)`, unique; `created_at`; `expires_at`; `used_at` and `revoked_at`, nullable |
 
-`refresh_tokens` inherits `Base`, not `AuditBase`, and is indexed on `user_id` and `family_id`.
-A daily job deletes rows expired for more than 30 days. How the tokens work is in
-[01-architecture.md](01-architecture.md) — Authentication.
+There is no `refresh_tokens` table: the owner decided the refresh token lives only in the web
+app's cookie. How it is checked is in [01-architecture.md](01-architecture.md) — Authentication.
 
 ## Suggested tables
 <!-- open: one table per entity from the product requirements — name, purpose, key columns and relations; audit columns are implied -->
-Extra on `users`: `contact_number` `varchar(11)`, unique among live rows; `pin_hash`,
-nullable; `last_seen_at`. Money is in `PHP`.
+Every column, constraint and index is in
+[the database design](../../docs/erd/database-design.md); this is the summary. Money is in `PHP`.
+An id marked * is of another domain, so it has no foreign key.
 
 | Table | Purpose | Key columns | Relations |
 |-------|---------|-------------|-----------|
-| `front_desk_devices` | Tablets allowed to use a PIN (FR-2) | `token_hash` unique, `failed_attempts`, `locked_at` | — |
-| `members` | Member profile (FR-5) | `account_number` unique, `birth_date`, `emergency_contact_name`, `emergency_contact_number`, `consented_at`, `reminders_stopped_at` | `user_id` unique |
-| `guests` | Walk-ins (FR-14) | `name`, `contact_number` unique, `email`, `consented_at` | — |
-| `packages` | What is sold (FR-8) | `name` unique, `unit` (`day`, `session`), `length`, `price`, `is_on_sale` | — |
-| `memberships` | A package a member bought (FR-9) | `starts_on`, `ends_on` or `session_count`; index `member_id, ends_on` | `member_id`, `package_id`, `payment_id` |
-| `payments` | Money received (FR-11) | `item_name`, `amount`, `method`, `cancelled_at`, `cancel_reason`; index `created_at` | `member_id` or `guest_id`, `package_id`, `shift_id`, `cancelled_by_user_id` |
-| `shifts` | A staff shift (FR-13) | `started_at`, `closed_at`, `cash_expected`, `cash_counted`, `note`; one open per `user_id` | `user_id` |
-| `visits` | Check-in to check-out (FR-14) | `contact_number`, `typed_name`, `status`, `method`, `checked_in_at`, `checked_out_at`, `token_hash`; one open per `contact_number` | `member_id` or `guest_id`, `payment_id`, `handled_by_user_id` |
-| `opening_hours` | Weekly hours, holidays (FR-26) | `weekday` or `holiday_on`, `opens_at`, `closes_at` | — |
-| `coach_availabilities` | Open times (FR-19) | `weekday` or `available_on`, `starts_at`, `ends_at`, `session_minutes` | `user_id` |
-| `coaching_sessions` | Reservations (FR-20) | `starts_at`, `minutes`, `type`, `status`; unique coach and time unless cancelled | `coach_user_id`, `member_id`, `membership_id` |
-| `reminder_settings` | One row (FR-22) | `is_enabled`, `days` `jsonb`, `channels` `jsonb`, `send_at`, `message` | — |
-| `notifications` | Bell and deliveries (FR-23) | `kind`, `channel`, `title`, `body`, `status`, `read_at`, `dismissed_at` | `user_id` |
-| `push_subscriptions` | Phones that allow alerts | `endpoint` unique, `keys` | `user_id` |
-| `messenger_connections` | The Page (FR-25) | `page_id`, `page_name`, `token_reference`, `is_enabled`, `answers`, `handover_rules`, `first_message` | — |
-| `messenger_conversations` | Who handled it, no text (FR-25) | `sender_id`, `first_name`, `topic`, `status`, `last_message_at` | `messenger_connection_id` |
-| `body_measurements` | Latest only, hard deleted (FR-28) | `height_cm`, `weight_kg` | `user_id` unique |
+| `identity.users`, extra | Member profile (FR-5), coach (FR-20) | `account_number` unique, `birth_date`, `emergency_contact_name`, `emergency_contact_number`, `consented_at`, `reminders_stopped_at`; `specialty` | — |
+| `identity.body_measurements` | Latest only, hard deleted (FR-28) | `height_cm`, `weight_kg` | `user_id` unique |
+| `billing.packages` | What is sold (FR-8) | `name` unique, `kind` (`day_pass`, `membership`, `coaching`), `length`, `price`, `is_on_sale` | — |
+| `billing.payments` | Money received (FR-11) | `item_name`, `amount`, `method`, `cancelled_at`, `cancel_reason` | `member_user_id`* or `guest_id`*, `package_id`, `received_by_user_id`*, `cancelled_by_user_id`* |
+| `billing.memberships` | A membership a member bought (FR-9) | `starts_on`, `ends_on`, `cancelled_at`; dates never overlap for one member | `member_user_id`*, `package_id`, `payment_id` unique |
+| `billing.coaching_packs` | Sessions bought, with one coach (FR-20) | `session_count` | `member_user_id`*, `coach_user_id`*, `package_id`, `payment_id` unique |
+| `attendance.guests` | Walk-ins (FR-14) | `name`, `contact_number` unique, `email`, `consented_at` | `member_user_id`*, once they join |
+| `attendance.opening_hours` | Weekly hours, holidays (FR-26) | `weekday` or `holiday_date`, `opening_time`, `closing_time` | — |
+| `coaching.coach_availabilities` | Open times (FR-19) | `weekday` or `available_date`, `start_time`, `end_time`, `session_minutes` | `coach_user_id`* |
+| `coaching.coaching_sessions` | Reservations (FR-20) | `starts_at`, `ends_at`, `type`, `status`, `cancelled_at`, `is_returned`; times never overlap for one coach | `coaching_pack_id`*, `coach_user_id`* |
+| `notifications.reminder_settings` | One row (FR-22) | `is_enabled`, one boolean per day and channel, `send_time`, `message` | — |
+| `notifications.notifications` | Bell and deliveries (FR-23) | `kind`, `channel`, `title`, `body`, `status`, `failure_reason`, `read_at`, `dismissed_at`, `reminder_offset_days` | `user_id`*, `membership_id`* |
+| `notifications.push_subscriptions` | Phones that allow alerts | `endpoint` unique, `keys` | `user_id`* |
+| `messenger.messenger_connections` | The Page, one row (FR-25) | `page_id`, `page_name`, `token_reference`, `is_enabled`, one boolean per answer and handover rule, `answer_schedule`, `first_message` | — |
+| `messenger.messenger_conversations` | Who handled it, no text (FR-25) | `sender_id`, `first_name`, `topic`, `status`, `last_message_at` | `messenger_connection_id` |
+
+**Visits have no table.** A check-in or check-out is an `audit_events` row with the action
+`visit.request`, `visit.check_in`, `visit.leave_request`, `visit.check_out`, `visit.close` or
+`visit.undo`. `changes` holds `visit_id`, `contact_number`, `method`, `consented_at`, and
+`payment_id` for a day pass. Where a person is now is the last event of their last `visit_id`.
+
+**Not kept:** shifts and cash counts. Totals per person come from `payments.received_by_user_id`.
 
 ## Open for change
 

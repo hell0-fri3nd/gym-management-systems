@@ -21,6 +21,7 @@ Table identity.users [headercolor: #1D4ED8] {
   consented_at timestamptz [note: 'Member only. Agreed to the privacy notice']
   reminders_stopped_at timestamptz [note: 'Member only. Replied STOP']
   is_active boolean [not null, default: true, note: 'Accounts are turned off, never deleted']
+  sessions_ended_at timestamptz [note: 'Refresh tokens issued before it are refused']
   last_seen_at timestamptz
   created_at timestamptz [not null, default: `now()`]
   created_by uuid [not null]

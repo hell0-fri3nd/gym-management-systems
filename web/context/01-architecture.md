@@ -24,7 +24,7 @@ see [AGENTS.md](../../AGENTS.md).
 |---------|----------|--------|
 | Public pages | `/qr`, `/attend`, `/sign-in` and the password pages need no session | FR-14 |
 | Visit code | `/attend` keeps it in an `HttpOnly` cookie, deleted at check-out; no name or number | FR-14 |
-| Tablet | A registered front desk tablet holds its token in an `HttpOnly` cookie | FR-2 |
+| PIN | `/sign-in/pin` renews the access of Staff already signed in on this device. Without a refresh cookie it redirects to `/sign-in` | FR-2 |
 | Live updates | `router.refresh()` on a timer: `/attend` while waiting, `/check-in` | FR-14, FR-16 |
 | Speed | `/attend` ships minimal client code: 2 seconds on mobile data | Non-functional |
 | Camera | `Permissions-Policy: camera=(self)`, for `/scan` | FR-15 |
@@ -66,7 +66,7 @@ web/
 │   ├── layout.tsx              # root: fonts (next/font), metadata, <Toaster />
 │   ├── globals.css             # tokens: the source of truth for color and fonts
 │   ├── not-found.tsx
-│   ├── (auth)/                 # signing in: sign-in/, sign-in/pin/
+│   ├── (auth)/                 # signing in: sign-in/, sign-in/pin/ (needs the refresh cookie)
 │   ├── (public)/               # no session needed: attend/, qr/
 │   └── (protected)/            # needs a session
 │       ├── (portal)/           # every screen inside the app shell
@@ -144,19 +144,26 @@ code cannot read.**
 | Cookie | Holds | Lifetime | Attributes |
 |---|---|---|---|
 | `access_token` | JWT | 15 minutes | `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/` |
-| `refresh_token` | Random string | 7 days from sign-in | The same |
+| `refresh_token` | JWT | 7 days from sign-in | The same |
+
+These cookies are the only place the refresh token is kept: the API stores nothing about it.
 
 1. **Sign in:** the Server Action calls `POST /auth/sign-in` and sets both cookies with the
    expiry the API returned
 2. **Every request:** `apiFetch()` reads the access cookie and sends `Authorization: Bearer`.
-   The refresh token goes only to `/auth/refresh` and `/auth/sign-out`
+   The refresh token goes only to `/auth/refresh`, `/auth/refresh/pin` and `/auth/sign-out`
 3. **Refresh:** only in `proxy.ts`, before the page renders, because a Server Component cannot
    set cookies. When the access token is missing or has under 30 seconds left, it calls
-   `/auth/refresh` once, then sets the new cookies on the request, so this render uses them,
-   **and** on the response, so the browser keeps them
-4. **Refresh refused (`401`):** delete both cookies and redirect to `/sign-in`. When the API is
-   down, keep the cookies and show the error state
-5. **Sign out:** the Server Action calls `/auth/sign-out`, then deletes both cookies even if
+   `/auth/refresh` once, then sets the new access cookie on the request, so this render uses it,
+   **and** on the response, so the browser keeps it. The refresh cookie does not change
+4. **PIN needed (`401` `pin_required`):** keep the refresh cookie and redirect to `/sign-in/pin`
+   with the page to return to. Its Server Action calls `/auth/refresh/pin` and sets the new access
+   cookie. `pin_locked` sends the person to `/sign-in`
+5. **Refresh refused (any other `401`):** delete both cookies and redirect to `/sign-in`. When the
+   API is down, keep the cookies and show the error state
+6. **Password change, sign out everywhere else:** the Server Action replaces both cookies with the
+   pair the API returns
+7. **Sign out:** the Server Action calls `/auth/sign-out`, then deletes both cookies even if
    that call failed
 
 - `proxy.ts` reads only the token's expiry. It is not a permission check: the API validates the

@@ -30,7 +30,7 @@ This overrides every other section here, every skill, and any default workflow.
 |---|---|---|
 | **Lint** | `ruff`, `mypy`, any linter or type-checker | `npm run lint`, `eslint`, `npx next typegen`, `npx tsc --noEmit` |
 | **Build** | `docker compose build` / `up --build` | `npm run build`, `next build`, `docker compose build` / `up --build` |
-| **Install** | `uv sync`, `uv add`, `pip install`, `poetry install` / `lock` | `npm install`, `npm ci`, `npx shadcn add`, or adding any dependency |
+| **Install** | `poetry install` / `sync` / `add` / `update` / `lock`, `pip install` | `npm install`, `npm ci`, `npx shadcn add`, or adding any dependency |
 | **Test** | `pytest` — even a single file | `npm test`, `vitest`, `playwright` — even a single file |
 | **Migrations** | `alembic upgrade` / `downgrade`. Write the revision and stop | None: no database here |
 | **Versions** | No bump in `pyproject.toml` | No bump in `package.json` |

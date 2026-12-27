@@ -73,12 +73,12 @@ GET /api/v1/purchase-orders?page=1&size=20&sort=-created_at&status=open
 
 ## Non-negotiable features of every endpoint
 
-1. Requires a valid JWT, except `GET /api/v1/health` and `POST` to `/auth/sign-in`,
-   `/auth/refresh` and `/auth/sign-out`
+1. Requires a valid access token, except `GET /api/v1/health`, `POST` to `/auth/sign-in`,
+   `/auth/refresh`, `/auth/refresh/pin` and `/auth/sign-out`, and the endpoints marked Public
 2. Checks permission in the service before acting, not only in the router
 3. Takes and returns Pydantic models — `response_model` is always declared
 4. Never returns a SQLAlchemy model or an internal id the client does not need, and never a
-   token except from sign-in and refresh
+   token except from the endpoints named under Authentication endpoints
 5. Writes an `audit_events` row on create, update, delete and named actions
 6. Sends `X-Request-ID`, a UUID, on every response
 7. Is documented in OpenAPI with a summary and its error responses
@@ -87,7 +87,7 @@ GET /api/v1/purchase-orders?page=1&size=20&sort=-created_at&status=open
 
 A new domain:
 
-1. Create `app/domains/<domain>/` with `__init__.py` (`from .api import ROUTERS`) and
+1. Create `app/<domain>/` with `__init__.py` (`from .api import ROUTERS`) and
    `api.py` (`ROUTERS = [...]`)
 2. Name it as a plural `snake_case` noun: `procurement` is a domain, `purchase_orders` a resource
 3. Mount its `ROUTERS` in `app/main.py` under `/api/v1`
@@ -95,7 +95,7 @@ A new domain:
 
 A new resource inside a domain:
 
-1. Create `app/domains/<domain>/<resource>/` with `__init__.py`, `router.py`, `schemas.py`,
+1. Create `app/<domain>/<resource>/` with `__init__.py`, `router.py`, `schemas.py`,
    `services.py`, `dependencies.py`, `models.py` — see [01-architecture.md](01-architecture.md)
 2. The router declares its own path, the kebab-case form of the resource:
    `APIRouter(prefix="/purchase-orders", tags=["purchase-orders"])` →
@@ -111,12 +111,14 @@ A new resource inside a domain:
 
 | Method | Path | Takes | Returns |
 |--------|------|-------|---------|
-| `POST` | `/api/v1/auth/sign-in` | `email`, `password` | `200` with both tokens and their expiry; `401` `invalid_credentials` |
-| `POST` | `/api/v1/auth/refresh` | `refresh_token` | `200` with a new pair; `401` `invalid_refresh_token` |
-| `POST` | `/api/v1/auth/sign-out` | `refresh_token` | `204`, also when the token is unknown |
+| `POST` | `/api/v1/auth/sign-in` | `identifier`, `password` | `200` with both tokens and their expiry; `401` `invalid_credentials` |
+| `POST` | `/api/v1/auth/refresh` | `refresh_token` | `200` with a new access token and its expiry; `401` `invalid_refresh_token`, or `pin_required` for Staff with a PIN |
+| `POST` | `/api/v1/auth/refresh/pin` | `refresh_token`, `pin` | The same `200`; `401` `invalid_refresh_token`, `invalid_pin`, or `pin_locked` after 5 wrong tries |
+| `POST` | `/api/v1/auth/sign-out` | `refresh_token` | `204`, also when the token is not valid. Records the sign-out; the web app deletes the cookies |
 | `GET` | `/api/v1/auth/me` | the access token | `200` with the user's id, email, name and roles |
 
-Only the first two ever return a token, always with `Cache-Control: no-store`. The API never
+Only sign-in, the two refresh endpoints, `PATCH /users/me/password` and `DELETE /users/me/sessions`
+ever return a token, always with `Cache-Control: no-store`. The API never
 sets a cookie: that is the web app's job. Account creation and password reset follow Sign-in
 and accounts in [01-product-requirements.md](../../context/01-product-requirements.md), under Endpoints.
 
@@ -126,27 +128,26 @@ Paths are under `/api/v1`. "Signed in" is every role; "own" is enforced by the s
 
 | Method | Path | Does | Allowed roles |
 |--------|------|------|---------------|
-| `POST` | `/auth/sign-in/pin` | PIN sign-in on a registered tablet (FR-2) | Public |
-| `POST` | `/auth/devices`, `/auth/devices/unlock` | Register or unlock the tablet (FR-2) | Admin; Staff |
 | `POST` | `/auth/password-links`, `/auth/password` | Send a link; set a password with it (FR-1) | Public |
-| `PATCH` | `/users/me`, `/users/me/password`, `/users/me/pin` | Own profile (FR-3) | Signed in; PIN Staff |
-| `GET` `DELETE` | `/users/me/sessions` | Devices; sign out the others (FR-3) | Signed in |
-| `GET` `POST` `PATCH` | `/users`, `/users/{id}` | Accounts, roles, turn off, reset PIN (FR-4) | Admin |
+| `PATCH` | `/users/me`, `/users/me/password`, `/users/me/pin` | Own profile; a password change returns a new token pair (FR-3) | Signed in; PIN Staff |
+| `GET` `DELETE` | `/users/me/sessions` | Where the person signed in, from `audit_events`; sign out everywhere else, which returns a new token pair (FR-3) | Signed in |
+| `GET` `POST` `PATCH` | `/users`, `/users/{id}` | Accounts, roles, a coach's specialty, turn off, reset PIN (FR-4) | Admin |
 | `GET` `POST` | `/members` | Search; register with package and payment (FR-5, FR-6) | Staff, Admin |
-| `GET` `PATCH` | `/members/{id}` | Profile (FR-7) | Staff, Admin; `GET` own |
+| `GET` `PATCH` | `/members/{id}` | Profile; `{id}` is the user's id (FR-7) | Staff, Admin; `GET` own |
 | `GET` `POST` | `/members/{id}/memberships` | History; renew with payment (FR-9) | Staff, Admin; `GET` own |
+| `GET` `POST` | `/members/{id}/coaching-packs` | Packs and sessions left; sell one with its coach and payment (FR-20) | Staff, Admin; `GET` own |
+| `PATCH` | `/coaching-packs/{id}` | Change the coach (FR-21) | Admin |
 | `POST` | `/members/{id}/remind` | Send a reminder now (FR-24) | Staff, Admin |
 | `GET` | `/memberships?status=` | Renewal list (FR-10) | Staff, Admin |
-| `GET` `POST` `PATCH` | `/packages`, `/packages/{id}` | Packages; writes take the password (FR-8) | Signed in; writes Admin |
+| `GET` `POST` `PATCH` | `/packages`, `/packages/{id}` | Packages, each with a `kind`: `day_pass`, `membership`, `coaching`; writes take the password (FR-8) | Signed in; writes Admin |
 | `GET` `POST` | `/payments` | List; record (FR-11) | Staff, Admin |
 | `POST` | `/payments/{id}/cancel` | Admin password and reason (FR-12) | Admin; Staff with an Admin's password |
-| `GET` `POST` | `/shifts`, `/shifts/current`, `/shifts/{id}/close` | Shifts (FR-13) | Staff own; Admin |
 | `POST` | `/public/visits` | Send the form; returns a visit code (FR-14) | Public |
 | `GET` `POST` | `/public/visits/current`, `/public/visits/current/check-out` | This phone's visit, by its code (FR-14) | Public |
 | `GET` | `/public/gym-status` | Open or closed, how busy, peak hours (FR-18) | Public |
 | `POST` | `/visits/scan` | Check in or out in the app (FR-15) | Member |
 | `GET` `POST` | `/visits` | Waiting, done today, history; check in by name or walk-in (FR-16, FR-17) | Staff, Admin; `GET` own |
-| `POST` | `/visits/{id}/check-in`, `/check-out`, `/undo` | Settle a visit (FR-16) | Staff, Admin |
+| `POST` | `/visits/{id}/check-in`, `/check-out`, `/undo` | Settle a visit; `{id}` is its `visit_id`. `check-in` may name the member a guest turned out to be (FR-16) | Staff, Admin |
 | `GET` | `/visits/summary` | Totals and streak (FR-17) | Member own |
 | `GET` `PUT` | `/opening-hours` | Hours and holidays (FR-26) | Signed in; `PUT` Admin |
 | `GET` | `/coaches`, `/coaches/{id}/slots` | Coaches and open times (FR-20) | Signed in |
@@ -162,5 +163,5 @@ Paths are under `/api/v1`. "Signed in" is every role; "own" is enforced by the s
 | `GET` `POST` | `/messenger/webhook` | Facebook verifies; sends messages (FR-26) | Public, signed |
 | `POST` | `/calculations/bmi`, `/calculations/tdee` | Compute, save nothing (FR-27) | Signed in |
 | `GET` `PUT` `DELETE` | `/users/me/body-measurement` | Height and weight (FR-28) | Signed in, own |
-| `GET` | `/reports/dashboard`, `/sales`, `/attendance`, `/shifts` | Reports; `format=csv` (FR-29) | Admin; dashboard by role |
+| `GET` | `/reports/dashboard`, `/sales`, `/attendance` | Reports, with sales per staff member; `format=csv` (FR-29) | Admin; dashboard by role |
 | `GET` | `/audit-events` | Activity log (FR-30) | Admin |

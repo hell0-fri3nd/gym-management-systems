@@ -8,7 +8,7 @@ codebase follows.
 | Risk | Rule |
 |------|------|
 | API1 Broken object level authorization | Every query for a record is scoped to what the current user may see. Fetching by id alone is never enough; the service checks ownership or permission before returning or changing it |
-| API2 Broken authentication | JWT validated on every request, refresh tokens rotated, passwords hashed with Argon2id, sign-in rate limited (below) |
+| API2 Broken authentication | JWT validated on every request, refresh tokens checked against the account, passwords hashed with Argon2id, sign-in rate limited (below) |
 | API3 Broken object property level authorization | Input models use `extra="forbid"` and never accept `id`, audit columns, `role`, or other server-owned fields. Read models list exactly the fields a caller may see |
 | API4 Unrestricted resource consumption | Pagination capped at 100. Request body size limited. Rate limits on expensive endpoints. Timeouts on every outbound call |
 | API5 Broken function level authorization | Every endpoint declares the permission it needs. Admin endpoints are separate routes with their own permission, never a flag in the body |
@@ -20,26 +20,28 @@ codebase follows.
 
 ## Tokens and passwords — always
 
-Every request except `GET /api/v1/health`, `POST /api/v1/auth/sign-in`, `/refresh` and
-`/sign-out` passes through `get_current_user` in `core/security.py`, which:
+Every request except `GET /api/v1/health`, `POST /api/v1/auth/sign-in`, `/refresh`,
+`/refresh/pin` and `/sign-out`, and the endpoints marked Public in
+[03-api-design.md](03-api-design.md), passes through `get_current_user` in `core/security.py`, which:
 
 1. Reads `Authorization: Bearer <token>`. Missing → `401`
 2. Decodes with PyJWT, passing the expected algorithm explicitly:
-   `jwt.decode(token, key, algorithms=["RS256"], audience=..., issuer=...)`, with `key` taken
-   from our own public keys by the token's `kid` — never `algorithms` taken from the token
-   header, never `alg: none`
-3. Requires `exp`, `iat`, `sub`, `sid`, `iss`, `aud`; rejects an expired, not-yet-valid, or
-   wrong issuer or audience token → `401`
+   `jwt.decode(token, secret, algorithms=["HS256"], audience=..., issuer=...)` — never
+   `algorithms` taken from the token header, never `alg: none`
+3. Requires `exp`, `iat`, `sub`, `sid`, `type`, `iss`, `aud`; rejects an expired, not-yet-valid,
+   or wrong issuer or audience token, and any whose `type` is not `access` → `401`
 4. Builds `CurrentUser` from the claims — `sub` as the id, `roles` as the roles
 5. Logs every rejection to `audit_events` as `access.denied`, without the token
 
-**Keys.** RS256, one pair per environment, from the environment. The private key never leaves
-the API. While a key is being replaced, the old public key stays until the tokens it signed
-have expired.
+**Secret.** HS256 with `JWT_SECRET`: random, at least 32 characters, one per environment, from the
+environment. It never leaves the API, `web/` included: whoever has it can sign a token as anyone.
+Changing it refuses every token already issued, so everyone signs in again.
 
-**Refresh tokens.** From `secrets.token_urlsafe(32)`, stored only as a SHA-256 hash. Marking
-one used and inserting the next is one transaction that locks the row. Reuse revokes the family
-and writes `session.reuse_detected` with severity `critical`.
+**Refresh tokens.** Signed like access tokens, with `type` `refresh`, and accepted only by the
+refresh and sign-out endpoints. Nothing is stored, so every refresh reads the user and refuses the token
+when the account is turned off or the token is older than `password_changed_at` or
+`sessions_ended_at`. Accepted risk: the API cannot notice a copied refresh token or end one
+session. It works until it expires, unless the person changes their password or signs out everywhere else.
 
 **Passwords.** Hashed with Argon2id (`argon2-cffi`). At least 12 characters, no composition
 rules, refused when on a list of common passwords. Never logged or returned.
@@ -64,7 +66,7 @@ its known addresses. Without that, limits and logs would see one client.
 
 - From the environment only, through `Settings`. Never in code, a committed file, a log, or
   an error message
-- `.env` is gitignored. `.env.example` has every variable and no values
+- The root `.env` is gitignored. `.env.example` has every variable and no values
 
 ## Logging
 
@@ -82,8 +84,9 @@ its known addresses. Without that, limits and logs would see one client.
 
 ## Project-specific security
 <!-- open: requirements beyond the above — regulated data, retention, extra roles, external identity provider -->
-- **PIN:** only with a registered tablet's token. Hashed like a password. Unique among active staff,
-  because the screen asks for nothing else. The tablet locks after 5 wrong tries (FR-2)
+- **PIN:** renews access only together with that person's valid refresh token, and never signs anyone
+  in by itself. Hashed like a password. After 5 wrong tries in a row, counted from `audit_events`, it
+  is locked for that person until they sign in with their password (FR-2)
 - **Password again:** price changes, payment cancellation and Facebook disconnection check an Admin's
   password in that request, even with a valid token. Rate limited and audited (Business rules)
 - **Attendance page:** the same answer and timing for an unknown number, a guest and a name that
@@ -105,5 +108,4 @@ its known addresses. Without that, limits and logs would see one client.
   no access to member tables. Message text is untrusted input and is not stored (FR-26)
 - **Phone alerts** carry no name, amount, health detail or status (Business rules)
 
-How long guest, visit and payment records are kept:
-_To be defined._
+- **Retention:** guest, visit and payment records are kept for good (owner's decision)

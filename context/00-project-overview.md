@@ -20,7 +20,7 @@ One person can have more than one role, such as a coach who is also a member.
 | Role | Who | May |
 |------|-----|-----|
 | Admin | Owner or manager | Everything Staff may, plus packages and prices, staff and coach accounts, cancelling payments, all reports, the activity log, reminder and Messenger settings |
-| Staff | Front desk | Register and find members, sell and renew, record payments, settle and check people in and out, reserve and cancel coaching, see own shift summary |
+| Staff | Front desk | Register and find members, sell and renew, record payments, settle and check people in and out, reserve and cancel coaching, see own sales for the day |
 | Coach | Trainer | Own availability, sessions and clients; mark sessions done or missed |
 | Member | Registered customer | Own membership, attendance and sessions; check in from the app; reserve coaching |
 | Guest | Walk-in, no account | Only the public attendance page |
@@ -45,7 +45,8 @@ Routes are proposed; the designs name screens, not URLs. *No design* means no fi
 
 | Route | Who | Primary action |
 |-------|-----|----------------|
-| `/sign-in`, `/sign-in/pin` | Everyone; PIN for Staff on the front desk tablet | Sign in |
+| `/sign-in` | Everyone | Sign in |
+| `/sign-in/pin` | Staff already signed in on this device | Enter PIN to continue |
 | `/forgot-password`, `/set-password` (*no design*) | Account holders with a link | Save password |
 | `/qr` | Public, front desk screen | Show the gym's QR |
 | `/attend` | Public, phone | Check in / Check out |
@@ -53,7 +54,7 @@ Routes are proposed; the designs name screens, not URLs. *No design* means no fi
 | `/check-in` | Staff, Admin | Settle the next waiting person |
 | `/members`, `/members/[id]` | Staff, Admin | Register member / Renew |
 | `/members/new`, `/members/[id]/renew` | Staff, Admin | Record payment |
-| `/payments`, `/payments/end-shift` | Staff, Admin | End shift |
+| `/payments` | Staff, Admin | Record payment |
 | `/attendance` (*no design*) | Staff, Admin | Review visits |
 | `/packages` | Admin | Add package |
 | `/reports` | Admin | Download CSV |
@@ -70,7 +71,7 @@ Routes are proposed; the designs name screens, not URLs. *No design* means no fi
 ## In scope
 <!-- open: what the first release delivers, as short bullets -->
 - Members, packages, memberships and renewals
-- Cash and GCash payments recorded at the desk, shift summaries, sales reports
+- Cash and GCash payments recorded at the desk, daily totals per staff member, sales reports
 - QR, app and by-name attendance, with peak hours and how busy the gym is now
 - Renewal reminders in the app, by text and by email
 - Messenger assistant for common questions, with handover to staff
@@ -82,6 +83,7 @@ Routes are proposed; the designs name screens, not URLs. *No design* means no fi
 <!-- open: what this product will not do, so nobody builds it by accident -->
 - Online payments, including paying for a day pass on the attendance page
 - Stock tracking for items sold
+- Shifts and counting the cash in the drawer
 - More than one branch
 - Body measurements or progress over time; only the latest height and weight
 - Booking or paying through Messenger, or messages the gym starts, such as promotions
@@ -92,15 +94,13 @@ Routes are proposed; the designs name screens, not URLs. *No design* means no fi
 
 | Domain in `api/` | Pages in `web/` | Responsible for |
 |------------------|-----------------------|-----------------|
-| `identity` | `/sign-in`, `/account`, `/staff-accounts` | Accounts, roles, passwords, PINs, sessions, own profile |
-| `members` | `/members` | Member profiles, account numbers |
-| `memberships` | `/packages`, `/members/[id]/renew` | Packages, memberships, status, renewal list, coaching sessions left |
-| `sales` | `/payments` | Payments, cancellations, shifts |
+| `identity` | `/sign-in`, `/account`, `/staff-accounts`, `/members` | Accounts, roles, passwords, PINs, own profile, member profiles, account numbers, saved height and weight |
+| `billing` | `/packages`, `/payments`, `/members/[id]/renew` | Packages, payments, cancellations, memberships, status, renewal list, coaching packs |
 | `attendance` | `/check-in`, `/scan`, `/visits`, `/attend`, `/qr` | Visits, waiting list, guests, QR and public pages, opening hours, peak hours |
 | `coaching` | `/coaching`, `/schedule` | Availability, sessions, clients |
 | `notifications` | `/settings/reminders` | Bell, phone alerts, renewal reminders and their settings |
 | `messenger` | `/settings/messenger` | Facebook Page connection and assistant |
-| `calculators` | `/calculators` | BMI, TDEE, saved height and weight |
+| `calculators` | `/calculators` | BMI, TDEE; saves nothing itself |
 | `reports` | `/dashboard`, `/reports` | Dashboards, sales and attendance reports, activity log |
 
 ## Where to read next

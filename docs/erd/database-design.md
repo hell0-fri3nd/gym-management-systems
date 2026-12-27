@@ -63,6 +63,7 @@ erDiagram
         timestamptz consented_at "optional"
         timestamptz reminders_stopped_at "optional"
         boolean is_active
+        timestamptz sessions_ended_at "optional"
         timestamptz last_seen_at "optional"
         timestamptz created_at
         uuid created_by
@@ -454,6 +455,7 @@ columns are empty for a person who is not a member.
 | `consented_at` | `timestamptz` | yes | Member only. Agreed to the privacy notice |
 | `reminders_stopped_at` | `timestamptz` | yes | Member only. Replied STOP |
 | `is_active` | `boolean` | no | Default `true`. Accounts are turned off, never deleted |
+| `sessions_ended_at` | `timestamptz` | yes | "Sign out everywhere else": refresh tokens issued before it are refused |
 | `last_seen_at` | `timestamptz` | yes | |
 
 **Constraints:**
@@ -860,13 +862,13 @@ does not touch the other domain.
 | No reminder twice | `uq_notifications_membership_id_reminder_offset_days_channel` |
 | No reminders before 8 AM or after 8 PM | `ck_reminder_settings_send_time`; the service checks reminders sent by hand |
 | STOP ends reminders | Service reads `users.reminders_stopped_at` |
-| A PIN is unique among active Staff | Service checks it against each active hash: salted hashes cannot be compared by the database |
-| The tablet locks after 5 wrong PINs | Service: counts failed PIN events in `public.audit_events` since the last right PIN or unlock |
-| A PIN works only on the front desk tablet | Service: compares the tablet's token with a secret in the API's settings |
+| A PIN renews access only for the person already signed in | Service: takes the refresh token and the PIN together. Two people may have the same PIN |
+| The PIN locks after 5 wrong tries | Service: counts that person's failed PIN events in `public.audit_events` since their last right PIN or password sign-in |
 | One Facebook Page; one set of reminder settings | `uq_messenger_connections_singleton`, `uq_reminder_settings_singleton` |
 | Disconnecting the Page | Service: the row stays, so past conversations stay. `is_enabled` is off, `token_reference` is emptied and the token is removed from the secret store. Connecting again updates the same row |
 | Health data is hard deleted and never logged | Service; `changes` holds no value |
 | Turning off an account | `users.is_active`. Nothing is deleted, so its rows stay. The service must check it at every token refresh, because no stored session can be revoked |
+| Sign out everywhere else | Service: sets `users.sessions_ended_at`, refuses older refresh tokens, and gives the current device a new pair |
 | A password link works once and ends after 24 hours | Service, nothing stored: the link carries the user's id, when it ends and a signature over both plus `users.password_hash`, `password_changed_at`, `email` and `contact_number`. Setting the password changes them, so the link stops matching. The new password is saved only if `password_changed_at` is still what the link was checked against |
 | A password change ends older sessions | Service: at every refresh, refuses a token issued before `users.password_changed_at` |
 | An id from another domain exists | Service: asks the other domain's service before writing |
@@ -890,7 +892,7 @@ does not touch the other domain.
 | No `version` column | Owner's decision. When two people edit the same row at once, the last save wins and nobody is warned. | `version` on every table, which refuses the older save |
 | `deleted_at` and `deleted_by` only on `users` | Owner's decision: who deleted what is in `audit_events`. A deleted row cannot be brought back. | Soft delete on every table |
 | `audit_events` is in `public` | Owner's decision. It belongs to no domain: `core/audit.py` writes it for all of them, and the model in the schema file names no schema | An `audit` schema with this one table |
-| No `visits` table: check-ins are read from `audit_events` | Owner's decision: the two repeated each other. The database no longer refuses a second open visit or a day pass used twice, and who is in the gym now, streaks and peak hours are worked out from events. **Departs from** the schema file, which suggests `visits` | `visits`, one row for each check-in to check-out, with the audit event beside it |
+| No `visits` table: check-ins are read from `audit_events` | Owner's decision: the two repeated each other. The database no longer refuses a second open visit or a day pass used twice, and who is in the gym now, streaks and peak hours are worked out from events | `visits`, one row for each check-in to check-out, with the audit event beside it |
 | One `billing` domain in place of `memberships` and `sales` | Owner's decision. A payment, what it bought and the package now have real foreign keys between them | Two domains, as [00-project-overview.md](../../context/00-project-overview.md) lists |
 | No `password_links` table: the link is signed | Owner's decision. A new link does not end an older one: both work until one is used or 24 hours pass. A single link cannot be cancelled | A table with each link's hash, which ends older links at once |
 | No refunds table | Owner's decision: a payment is cancelled only to fix a mistake, such as a duplicate | `billing.refunds` |
@@ -903,8 +905,8 @@ does not touch the other domain.
 | Settings are boolean columns | The choices are fixed and the service reads each one; the schema file keeps `jsonb` for shapes that aren't ours | `days`, `channels`, `answers`, `handover_rules` as `jsonb` |
 | `opening_time`, `start_time`, `send_time`, `holiday_date` | The schema file keeps `_at` for `timestamptz`; these are a time of day or a date | `opens_at`, `starts_at`, `send_at`, as suggested there |
 | `created_by` is a fixed system id when nobody is signed in | The public form, the webhook and jobs have no user, and the column is required. The id is a constant in `core/` and has no `users` row | Making `created_by` nullable |
-| No `refresh_tokens` table | Owner's decision: the refresh token is kept in the Next.js `httpOnly` cookie. **Departs from** the schema file, where this table is non-negotiable, and from the sign-in design in [01-architecture.md](../../api/context/01-architecture.md) | A table with only the token's hash, which lets the API end one session and notice a stolen token |
-| No `front_desk_devices` table | Owner's decision. One gym has one front desk tablet, so its token can be a setting | A row per tablet, with its own failed tries and lock |
+| No `refresh_tokens` table | Owner's decision: the refresh token is kept in the Next.js `httpOnly` cookie. It is a signed JWT, checked against `users` at every refresh | A table with only the token's hash, which lets the API end one session and notice a stolen token |
+| No `front_desk_devices` table | The PIN only continues a session that a password started, so the device needs no token | A row per tablet, with its own failed tries and lock |
 | Devices in "Signed in on" come from `audit_events` | The sign-in event has `user_agent` and `session_hash`. It shows where the person signed in, not whether that session is still open | A sessions table |
 | Guest, visit and payment records are kept for good | Owner's decision | Erasing a guest's details after 2 years |
 | `ix_messenger_conversations_connection_id_last_message_at` leaves out `messenger_` | The full name is 66 bytes; PostgreSQL allows 63. It is named by hand in the model | The generated name, cut off by PostgreSQL |
@@ -915,9 +917,6 @@ does not touch the other domain.
 
 | Question | Assumed for now | What changes otherwise |
 |----------|-----------------|------------------------|
-| How does the API check a refresh token it does not store? | It becomes a signed JWT with its issue time, checked against `users.is_active` and `users.password_changed_at` | A random token, as the architecture file says now, needs `refresh_tokens` back |
-| How does "Sign out everywhere else" work (FR-3)? | It doesn't: no table can end another device's session | A sessions table, or a "signed out before" time on `users` that also ends the current session unless it gets a new token |
-| Is there ever more than one front desk tablet? | No: one token in the API's settings, and one lock for all PIN sign-ins | `front_desk_devices` comes back, so each tablet has its own token and lock |
 | Where does the Admin set opening hours and holidays? No screen does | A new tab in Settings | Nothing in the tables |
 | Do unused coaching sessions expire? | Never | `coaching_packs.expires_on` |
 | Can someone leave and come back the same day on one day pass? | No: one pass, one visit | The service checks the date of the pass |
@@ -932,8 +931,8 @@ does not touch the other domain.
 | Requirement | Tables |
 |-------------|--------|
 | FR-1 | `identity.users` |
-| FR-2 | `identity.users`, `public.audit_events`. The tablet's token is a setting, not a row |
-| FR-3 | `identity.users`, `public.audit_events`. **"Sign out everywhere else" is not covered**: see Open questions |
+| FR-2 | `identity.users`, `public.audit_events` |
+| FR-3 | `identity.users`, `public.audit_events` |
 | FR-4 | `identity.users`, `identity.roles`, `identity.roles_users` |
 | FR-5 | `identity.users`, `billing.memberships`, `billing.payments` |
 | FR-6 | `identity.users`, `billing.memberships` |
