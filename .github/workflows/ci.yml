@@ -1,0 +1,173 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  POETRY_VERSION: "2.4.3"
+  PYTHON_VERSION: "3.13"
+  NODE_VERSION: "24"
+
+jobs:
+  api:
+    name: API lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: pipx install "poetry==$POETRY_VERSION"
+        working-directory: .
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: poetry
+          cache-dependency-path: api/poetry.lock
+      - run: poetry install --no-interaction
+      - run: poetry run ruff format --check
+      - run: poetry run ruff check
+      - name: Unused code (report only)
+        run: poetry run vulture
+        continue-on-error: true
+
+  web:
+    name: Web lint, types and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    env:
+      API_URL: http://localhost:4816
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - name: Unused code (report only)
+        run: npm run lint:unused
+        continue-on-error: true
+      - run: npx next typegen
+      - run: npx tsc --noEmit
+      - run: npm run build
+
+  tests:
+    name: Playwright tests
+    needs: [api, web]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      db:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: gym
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: gym
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gym -d gym"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      ENVIRONMENT: development
+      DATABASE_URL: postgresql+asyncpg://gym:ci-only@localhost:5432/gym
+      JWT_ISSUER: gym-management-api
+      JWT_AUDIENCE: gym-management-web
+      API_URL: http://localhost:4816
+      WEB_URL: http://localhost:3741
+      E2E_PIN: "274916"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: pipx install "poetry==$POETRY_VERSION"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: poetry
+          cache-dependency-path: api/poetry.lock
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # New on every run, for a database that is gone when the job ends
+      - name: Create throwaway secrets
+        run: |
+          for name in JWT_SECRET PASSWORD_LINK_SECRET FACEBOOK_APP_SECRET FACEBOOK_VERIFY_TOKEN E2E_PASSWORD; do
+            echo "$name=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          done
+
+      - name: Install the API
+        working-directory: api
+        run: poetry install --no-interaction
+      - name: Install the web app
+        working-directory: web
+        run: npm ci
+      # The tests use the installed Chrome, not Playwright's Chromium
+      - name: Install Chrome
+        working-directory: web
+        run: google-chrome --version || npx playwright install --with-deps chrome
+
+      - name: Migrate the database
+        working-directory: api
+        run: poetry run alembic upgrade head
+      # It asks for the password twice, then the PIN twice. setsid: no terminal, so it reads the pipe
+      - name: Create the sample accounts
+        working-directory: api
+        run: |
+          printf '%s\n' "$E2E_PASSWORD" "$E2E_PASSWORD" "$E2E_PIN" "$E2E_PIN" |
+            setsid --wait poetry run python -m app.identity.seed_accounts
+
+      - name: Start the API
+        working-directory: api
+        run: |
+          nohup poetry run uvicorn app.main:app --port 4816 > "$RUNNER_TEMP/api.log" 2>&1 &
+          curl --fail --silent --show-error --retry 30 --retry-delay 1 --retry-all-errors \
+            "$API_URL/api/v1/health"
+
+      # First: its setup adds the packages and opening hours that the API tests also use
+      - name: End-to-end tests
+        working-directory: web
+        run: npx playwright test
+      - name: API tests
+        if: ${{ !cancelled() }}
+        working-directory: web
+        run: npm run test:api
+
+      - name: Show the API log
+        if: ${{ failure() }}
+        run: tail -n 200 "$RUNNER_TEMP/api.log" || true
+      - name: Upload the test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: web/test-results
+          if-no-files-found: ignore
+          retention-days: 7
