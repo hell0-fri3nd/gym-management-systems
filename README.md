@@ -26,6 +26,7 @@ gym's QR code with their phone.
     - [Default Admin](#default-admin)
     - [Sample accounts](#sample-accounts)
     - [Reset the database with sample data](#reset-the-database-with-sample-data)
+    - [Add demo data to a hosted database](#add-demo-data-to-a-hosted-database)
   - [Project structure](#project-structure)
   - [Lint](#lint)
   - [Tests](#tests)
@@ -228,6 +229,19 @@ poetry run python -m scripts.reset_database
 It runs only when `ENVIRONMENT` is `development` and the database is on this computer. It **does not ask
 before deleting**. The accounts get `E2E_PASSWORD` and `E2E_PIN` from `.env`, so fill those in before
 running it. Restart the API after it, then sign in again. In Docker: `docker compose restart api`.
+
+### Add demo data to a hosted database
+
+This **deletes nothing**. It adds the Staff, Coach and Member sample accounts and 14 days of sample data
+to the database in `DATABASE_URL`, in any environment. Run the migrations first. In `api/`:
+
+```bash
+poetry run python -m scripts.add_demo_data
+```
+
+It shows the database and asks before it adds anything, then asks for a password and a Staff PIN. It stops
+when the gym already has packages, opening hours, guests or payments. It creates no Admin, and refuses the
+password above. Use it for a demo only: no command removes the data.
 
 ## Project structure
 

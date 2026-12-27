@@ -20,7 +20,7 @@ from ._sample_people import SAMPLE_PEOPLE, SPECIALTY, member_columns
 
 
 class SampleAccountService:
-    """Creates one account per role to develop with, from the command line only."""
+    """Creates sample accounts to develop with or to demo, from the command line only."""
 
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
@@ -32,13 +32,26 @@ class SampleAccountService:
         """
         if not get_settings().is_development:
             raise PermissionDeniedError("development")
+        return await self._create(SAMPLE_PEOPLE, password, staff_pin)
+
+    async def create_demo(self, password: SecretStr, staff_pin: SecretStr) -> list[SampleAccount]:
+        """Create the missing accounts in any environment, without the Admin.
+
+        A shared demo password must never open an account that can do everything.
+        """
+        people = {role: who for role, who in SAMPLE_PEOPLE.items() if role is not Role.ADMIN}
+        return await self._create(people, password, staff_pin)
+
+    async def _create(
+        self, people: dict[Role, dict[str, Any]], password: SecretStr, staff_pin: SecretStr
+    ) -> list[SampleAccount]:
         secrets = {
             "password_hash": await hash_password(password.get_secret_value()),
             "password_changed_at": utc_now(),
         }
         pin_hash = await hash_password(staff_pin.get_secret_value())
         results = []
-        for role, person in SAMPLE_PEOPLE.items():
+        for role, person in people.items():
             if is_created := not await self._exists(person):
                 extra = {"pin_hash": pin_hash} if role is Role.STAFF else {}
                 await self._add(role, person | secrets | extra)
