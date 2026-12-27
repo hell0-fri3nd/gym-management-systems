@@ -184,6 +184,19 @@ poetry run python -m app.identity.seed_accounts
 
 It creates `admin@example.com`, `staff@example.com`, `coach@example.com` and `member@example.com`.
 
+### Reset the database with sample data
+
+This **deletes everything** in the local database, runs every migration, creates the sample accounts
+and adds 14 days of sample data for Staff, Coach and Member. In `api/`:
+
+```bash
+poetry run python -m scripts.reset_database
+```
+
+It runs only when `ENVIRONMENT` is `development` and the database is on this computer. It **does not ask
+before deleting**. The accounts get `E2E_PASSWORD` and `E2E_PIN` from `.env`, so fill those in before
+running it. Restart the API after it, then sign in again. In Docker: `docker compose restart api`.
+
 ## Project structure
 
 ```
