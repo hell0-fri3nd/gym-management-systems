@@ -42,9 +42,7 @@ async def create_visit(
     return visit
 
 
-@router.post(
-    "/{visit_id}/check-in", response_model=VisitRead, summary="Check in someone who waits"
-)
+@router.post("/{visit_id}/check-in", response_model=VisitRead, summary="Check in someone who waits")
 async def check_in(
     visit_id: UUID, body: VisitCheckIn, service: VisitApprovalServiceDep
 ) -> VisitRead:

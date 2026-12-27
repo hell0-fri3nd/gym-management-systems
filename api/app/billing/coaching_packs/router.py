@@ -17,9 +17,7 @@ router = APIRouter(prefix="/coaching-packs", tags=["coaching-packs"])
     response_model=CoachingPackRead,
     summary="Change the coach of a coaching pack",
     dependencies=[Depends(RequireRole(Role.ADMIN))],
-    responses=error_responses(
-        HTTPStatus.FORBIDDEN, HTTPStatus.NOT_FOUND, HTTPStatus.CONFLICT
-    ),
+    responses=error_responses(HTTPStatus.FORBIDDEN, HTTPStatus.NOT_FOUND, HTTPStatus.CONFLICT),
 )
 async def change_coach(
     pack_id: UUID, body: CoachingPackUpdate, service: CoachingPackServiceDep

@@ -60,9 +60,7 @@ class MembershipDirectory:
         """Return those whose last day is in the range, both days included, renewed or not."""
         statement = (
             select(Membership)
-            .where(
-                Membership.ends_on.between(from_day, to_day), Membership.cancelled_at.is_(None)
-            )
+            .where(Membership.ends_on.between(from_day, to_day), Membership.cancelled_at.is_(None))
             .order_by(Membership.ends_on, Membership.id)
         )
         return await self._summarize(statement)
@@ -77,9 +75,7 @@ class MembershipDirectory:
         """Return a subquery of the members whose current membership is in this state."""
         today = manila_today()
         current = select_current(today).subquery()
-        return select(current.c.member_user_id).where(
-            is_in_state(current.c.ends_on, state, today)
-        )
+        return select(current.c.member_user_id).where(is_in_state(current.c.ends_on, state, today))
 
     async def count_by_state(self) -> dict[MembershipState, int]:
         """Return how many members are in each state."""

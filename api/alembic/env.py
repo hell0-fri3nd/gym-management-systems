@@ -1,10 +1,8 @@
 import asyncio
 from logging.config import fileConfig
 
-from sqlalchemy import Connection
-
 from alembic import context
-from app.core.database import get_engine
+from sqlalchemy import Connection
 
 # Import every resource's models here, so autogenerate sees their tables
 from app.attendance.guests import models as _guests  # noqa: F401
@@ -15,6 +13,7 @@ from app.billing.packages import models as _packages  # noqa: F401
 from app.billing.payments import models as _payments  # noqa: F401
 from app.coaching.coaches import models as _coaches  # noqa: F401
 from app.coaching.coaching_sessions import models as _coaching_sessions  # noqa: F401
+from app.core.database import get_engine
 from app.core.models import Base
 from app.identity.body_measurements import models as _body_measurements  # noqa: F401
 from app.identity.users import models as _users  # noqa: F401
@@ -43,9 +42,7 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations(connection: Connection) -> None:
-    context.configure(
-        connection=connection, target_metadata=target_metadata, include_schemas=True
-    )
+    context.configure(connection=connection, target_metadata=target_metadata, include_schemas=True)
     with context.begin_transaction():
         context.run_migrations()
 

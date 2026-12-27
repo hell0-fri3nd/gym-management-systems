@@ -37,8 +37,7 @@ class MemberService:
         members, total = await self.records.search(search)
         current = await self.memberships.current_for([member.id for member in members])
         items = [
-            MemberListItem(**to_member_fields(member, current.get(member.id)))
-            for member in members
+            MemberListItem(**to_member_fields(member, current.get(member.id))) for member in members
         ]
         return Page(items=items, page=params.page, size=params.size, total=total)
 

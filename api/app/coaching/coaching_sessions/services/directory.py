@@ -78,7 +78,7 @@ class SessionDirectory:
             )
             .group_by(CoachingSession.coaching_pack_id)
         )
-        return {pack_id: last for pack_id, last in await self.session.execute(statement)}
+        return dict((await self.session.execute(statement)).tuples().all())
 
 
 def _summarize(row: CoachingSession, member_id: UUID) -> SessionSummary:

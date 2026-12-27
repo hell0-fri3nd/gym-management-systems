@@ -62,8 +62,6 @@ async def sign_out(leaving: RefreshCreate, service: SignOutServiceDep) -> None:
     await service.sign_out(leaving)
 
 
-@router.get(
-    "/me", response_model=SignedInRead, summary="Read who is signed in", responses=REFUSED
-)
+@router.get("/me", response_model=SignedInRead, summary="Read who is signed in", responses=REFUSED)
 async def read_signed_in(service: SignedInServiceDep) -> SignedInRead:
     return await service.read()

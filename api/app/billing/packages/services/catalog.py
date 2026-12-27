@@ -42,8 +42,7 @@ class PackageService:
         items = [PackageListItem.model_validate(package) for package in packages]
         if has_role(self.user, Role.ADMIN):
             items = [
-                item.model_copy(update={"sold_this_month": sold.get(item.id, 0)})
-                for item in items
+                item.model_copy(update={"sold_this_month": sold.get(item.id, 0)}) for item in items
             ]
         return Page(items=items, page=params.page, size=params.size, total=total or 0)
 
@@ -72,4 +71,4 @@ class PackageService:
             )
             .group_by(payment_rows.c.package_id)
         )
-        return {package_id: count for package_id, count in await self.session.execute(statement)}
+        return dict((await self.session.execute(statement)).tuples().all())

@@ -6,9 +6,7 @@ from app.core.security import AccessTokenClaims, create_access_token, create_ref
 from .schemas import AccessTokenRead, TokenPairRead
 
 
-def issue_access_token(
-    user_id: UUID, session_id: UUID, roles: Collection[str]
-) -> AccessTokenRead:
+def issue_access_token(user_id: UUID, session_id: UUID, roles: Collection[str]) -> AccessTokenRead:
     """Return a new access token. The caller has already proven who this is."""
     claims = AccessTokenClaims(sub=user_id, sid=session_id, roles=frozenset(roles))
     token, expires_at = create_access_token(claims)

@@ -8,9 +8,8 @@ Create Date: 2026-12-27
 from collections.abc import Sequence
 
 import sqlalchemy as sa
-from sqlalchemy.dialects import postgresql
-
 from alembic import op
+from sqlalchemy.dialects import postgresql
 
 revision: str = "4e8a1f6d3c25"
 down_revision: str | Sequence[str] | None = "2b7d9e4c1a63"
@@ -48,9 +47,7 @@ def downgrade() -> None:
 
 
 def _id_column() -> sa.Column:
-    return sa.Column(
-        "id", sa.Uuid(), server_default=sa.text("gen_random_uuid()"), nullable=False
-    )
+    return sa.Column("id", sa.Uuid(), server_default=sa.text("gen_random_uuid()"), nullable=False)
 
 
 def _audit_columns() -> list[sa.Column]:

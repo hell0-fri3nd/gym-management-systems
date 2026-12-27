@@ -41,9 +41,7 @@ class CredentialStore:
         await self.session.execute(
             update(User)
             .where(User.id == user_id)
-            .values(
-                last_seen_at=func.now(), updated_at=User.updated_at, updated_by=User.updated_by
-            )
+            .values(last_seen_at=func.now(), updated_at=User.updated_at, updated_by=User.updated_by)
             .execution_options(synchronize_session=False)
         )
 

@@ -62,9 +62,7 @@ class SignInService:
         )
         await enforce_audited_limit(self.session, CLIENT_LIMIT, is_failure, from_this_client())
 
-    async def _record_failure(
-        self, account: UserCredentials | None, identifier_hash: str
-    ) -> None:
+    async def _record_failure(self, account: UserCredentials | None, identifier_hash: str) -> None:
         # Never what was typed: people type passwords in the wrong field
         await record_alone(
             AuditEntry(
@@ -81,9 +79,7 @@ class SignInService:
     async def _start_session(self, account: UserCredentials) -> TokenPairRead:
         session_id = uuid4()
         set_request_actor(account.id, session_id, account.roles)
-        entry = AuditEntry(
-            action=IdentityAction.SIGN_IN, target_type="users", target_id=account.id
-        )
+        entry = AuditEntry(action=IdentityAction.SIGN_IN, target_type="users", target_id=account.id)
         record(self.session, entry)
         await self.credentials.mark_seen(account.id)
         await self.session.commit()

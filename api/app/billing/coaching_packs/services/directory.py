@@ -61,9 +61,7 @@ class CoachingPackDirectory:
             statement = statement.with_for_update().execution_options(populate_existing=True)
         return next(iter(await self._summarize(statement)), None)
 
-    async def _summarize(
-        self, statement: Select[tuple[CoachingPack]]
-    ) -> list[CoachingPackSummary]:
+    async def _summarize(self, statement: Select[tuple[CoachingPack]]) -> list[CoachingPackSummary]:
         packs = (await self.session.scalars(statement)).all()
         packages = await self.packages.get_many({pack.package_id for pack in packs})
         # Read after the packs, not joined: a locked pack must see a cancellation it waited for

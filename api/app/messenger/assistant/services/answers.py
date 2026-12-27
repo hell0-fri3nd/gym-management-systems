@@ -31,9 +31,7 @@ class AssistantService:
     ) -> AssistantReply:
         """Answer a topic the Admin allows. Hand over any other, and one with nothing to say."""
         text = await self._write(topic) if topic in allowed else None
-        return AssistantReply(
-            text=AUTOMATIC + (text or HANDOVER), is_handed_to_staff=text is None
-        )
+        return AssistantReply(text=AUTOMATIC + (text or HANDOVER), is_handed_to_staff=text is None)
 
     async def _write(self, topic: AssistantTopic | None) -> str | None:
         match topic:

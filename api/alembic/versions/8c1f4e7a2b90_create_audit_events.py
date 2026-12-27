@@ -8,9 +8,8 @@ Create Date: 2026-12-27
 from collections.abc import Sequence
 
 import sqlalchemy as sa
-from sqlalchemy.dialects import postgresql
-
 from alembic import op
+from sqlalchemy.dialects import postgresql
 
 revision: str = "8c1f4e7a2b90"
 down_revision: str | Sequence[str] | None = None

@@ -26,5 +26,5 @@ class SessionUsage:
             )
             .group_by(CoachingSession.coaching_pack_id)
         )
-        counts = {pack_id: count for pack_id, count in await self.session.execute(statement)}
+        counts = dict((await self.session.execute(statement)).tuples().all())
         return {pack_id: counts.get(pack_id, 0) for pack_id in pack_ids}

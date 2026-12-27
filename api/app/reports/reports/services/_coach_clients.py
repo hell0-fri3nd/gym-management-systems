@@ -10,9 +10,7 @@ from ._pack_balances import PackBalance
 class CoachClients:
     """The members who still have sessions with a coach."""
 
-    def __init__(
-        self, memberships: MembershipsDep, users: UsersDep, sessions: SessionsDep
-    ) -> None:
+    def __init__(self, memberships: MembershipsDep, users: UsersDep, sessions: SessionsDep) -> None:
         self.memberships = memberships
         self.users = users
         self.sessions = sessions

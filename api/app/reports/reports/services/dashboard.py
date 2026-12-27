@@ -31,9 +31,7 @@ class RoleDashboards:
 class DashboardService:
     """Opens the dashboard of a role the user has."""
 
-    def __init__(
-        self, user: CurrentUser, dashboards: Annotated[RoleDashboards, Depends()]
-    ) -> None:
+    def __init__(self, user: CurrentUser, dashboards: Annotated[RoleDashboards, Depends()]) -> None:
         self.user = user
         self.dashboards = dashboards
 

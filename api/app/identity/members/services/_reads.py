@@ -7,9 +7,7 @@ from app.identity.users import MemberProfile
 from ..schemas import CurrentMembershipRead
 
 
-def to_member_fields(
-    member: MemberProfile, membership: MembershipSummary | None
-) -> dict[str, Any]:
+def to_member_fields(member: MemberProfile, membership: MembershipSummary | None) -> dict[str, Any]:
     """Return the fields of the member schemas; each one keeps those it declares."""
     current = membership and CurrentMembershipRead(
         id=membership.id,

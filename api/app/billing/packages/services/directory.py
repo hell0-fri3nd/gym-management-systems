@@ -30,9 +30,7 @@ class PackageDirectory:
 
     async def list_on_sale(self) -> list[PackageSummary]:
         """Return what the gym sells today, cheapest first."""
-        statement = (
-            select(Package).where(Package.is_on_sale).order_by(Package.price, Package.name)
-        )
+        statement = select(Package).where(Package.is_on_sale).order_by(Package.price, Package.name)
         return [_summarize(package) for package in await self.session.scalars(statement)]
 
 

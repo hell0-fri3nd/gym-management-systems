@@ -12,9 +12,7 @@ from ._directories import MembershipsDep, SessionsDep, UsersDep
 class CoachSchedule:
     """A coach's own sessions: today, the next one, and how many this week and last week."""
 
-    def __init__(
-        self, sessions: SessionsDep, memberships: MembershipsDep, users: UsersDep
-    ) -> None:
+    def __init__(self, sessions: SessionsDep, memberships: MembershipsDep, users: UsersDep) -> None:
         self.sessions = sessions
         self.memberships = memberships
         self.users = users
@@ -66,8 +64,6 @@ def _find_next(sessions: Collection[SessionSummary]) -> list[SessionSummary]:
     """Return the next scheduled session in a list of one, or an empty list."""
     now = utc_now()
     ahead = (
-        item
-        for item in sessions
-        if item.status == SessionStatus.SCHEDULED and item.starts_at > now
+        item for item in sessions if item.status == SessionStatus.SCHEDULED and item.starts_at > now
     )
     return sorted(ahead, key=lambda item: item.starts_at)[:1]

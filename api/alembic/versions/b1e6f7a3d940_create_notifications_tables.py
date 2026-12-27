@@ -9,9 +9,8 @@ from collections.abc import Sequence
 from typing import Any
 
 import sqlalchemy as sa
-from sqlalchemy.dialects import postgresql
-
 from alembic import op
+from sqlalchemy.dialects import postgresql
 
 revision: str = "b1e6f7a3d940"
 down_revision: str | Sequence[str] | None = "9a5d4c8b2e71"

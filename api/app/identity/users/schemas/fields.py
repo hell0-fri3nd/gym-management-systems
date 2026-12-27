@@ -27,9 +27,7 @@ def _require_six_digits(pin: SecretStr) -> SecretStr:
     return pin
 
 
-PersonName = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
-]
+PersonName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 Specialty = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 ContactNumber = Annotated[str, StringConstraints(pattern=r"^[0-9]{11}$")]
 EmailAddress = Annotated[EmailStr, AfterValidator(str.lower)]

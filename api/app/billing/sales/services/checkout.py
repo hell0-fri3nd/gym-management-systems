@@ -47,6 +47,4 @@ class CheckoutService:
     async def _require_kind(self, package_id: UUID, kind: PackageKind) -> None:
         package = await self.packages.get(package_id)
         if package is not None and package.kind != kind:
-            raise InvalidValueError(
-                "wrong_package_kind", f"Choose a {kind} package.", "package_id"
-            )
+            raise InvalidValueError("wrong_package_kind", f"Choose a {kind} package.", "package_id")

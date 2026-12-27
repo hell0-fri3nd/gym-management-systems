@@ -8,7 +8,6 @@ Create Date: 2026-12-27
 from collections.abc import Sequence
 
 import sqlalchemy as sa
-
 from alembic import op
 
 revision: str = "2b7d9e4c1a63"

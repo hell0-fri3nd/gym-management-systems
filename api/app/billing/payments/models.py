@@ -22,9 +22,7 @@ class Payment(AuditBase):
 
     member_user_id: Mapped[UUID | None]
     guest_id: Mapped[UUID | None]
-    package_id: Mapped[UUID] = mapped_column(
-        ForeignKey("billing.packages.id", ondelete="RESTRICT")
-    )
+    package_id: Mapped[UUID] = mapped_column(ForeignKey("billing.packages.id", ondelete="RESTRICT"))
     item_name: Mapped[str] = mapped_column(String(150))
     amount: Mapped[Decimal] = mapped_column(Numeric(19, 4))
     currency: Mapped[str] = mapped_column(CHAR(3), server_default="PHP")

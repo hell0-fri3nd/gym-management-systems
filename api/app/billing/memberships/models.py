@@ -35,8 +35,6 @@ class Membership(AuditBase):
             initially="DEFERRED",
         ),
         Index(None, "member_user_id", "ends_on"),
-        Index(
-            "ix_memberships_ends_on", "ends_on", postgresql_where=text("cancelled_at is null")
-        ),
+        Index("ix_memberships_ends_on", "ends_on", postgresql_where=text("cancelled_at is null")),
         {"schema": "billing"},
     )

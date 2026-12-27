@@ -92,6 +92,4 @@ class PackageManagementService:
             await self.session.flush()
         except IntegrityError as error:
             await self.session.rollback()
-            raise ConflictError(
-                "package_name_taken", "A package already has this name."
-            ) from error
+            raise ConflictError("package_name_taken", "A package already has this name.") from error

@@ -15,9 +15,7 @@ RENEWAL_LIMIT = 5
 class MembershipOverview:
     """How many members are in each state, who is due for renewal, and who renewed on time."""
 
-    def __init__(
-        self, session: SessionDep, memberships: MembershipsDep, users: UsersDep
-    ) -> None:
+    def __init__(self, session: SessionDep, memberships: MembershipsDep, users: UsersDep) -> None:
         self.session = session
         self.memberships = memberships
         self.users = users
@@ -40,9 +38,7 @@ class MembershipOverview:
         On time means no day without one: the next membership starts the day after the old one
         ends. One that ends today is still running, so it is not counted yet.
         """
-        ended = await self.memberships.list_ended_between(
-            month.starts_on, manila_today() - ONE_DAY
-        )
+        ended = await self.memberships.list_ended_between(month.starts_on, manila_today() - ONE_DAY)
         if not ended:
             return None
         # The next membership either ended this month too, or is the one running now

@@ -53,9 +53,7 @@ async def update_profile(change: ProfileUpdate, service: OwnProfileServiceDep) -
     summary="Change your password, and sign out everywhere else",
     responses=error_responses(HTTPStatus.CONFLICT, HTTPStatus.TOO_MANY_REQUESTS),
 )
-async def change_password(
-    change: PasswordChange, service: OwnPasswordServiceDep
-) -> TokenPairRead:
+async def change_password(change: PasswordChange, service: OwnPasswordServiceDep) -> TokenPairRead:
     return await service.change(change)
 
 
@@ -70,17 +68,13 @@ async def change_pin(change: PinChange, service: OwnPinServiceDep) -> None:
     await service.change(change)
 
 
-@router.get(
-    "/sessions", response_model=Page[SessionRead], summary="List where you signed in"
-)
+@router.get("/sessions", response_model=Page[SessionRead], summary="List where you signed in")
 async def list_sessions(
     params: Annotated[PageParams, Query()], service: OwnSessionListServiceDep
 ) -> Page[SessionRead]:
     return await service.list(params)
 
 
-@router.delete(
-    "/sessions", response_model=TokenPairRead, summary="Sign out everywhere else"
-)
+@router.delete("/sessions", response_model=TokenPairRead, summary="Sign out everywhere else")
 async def end_other_sessions(service: SessionEndingServiceDep) -> TokenPairRead:
     return await service.end_others()

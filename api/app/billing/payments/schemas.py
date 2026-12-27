@@ -24,9 +24,7 @@ class PaymentCancel(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    reason: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
-    ]
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
     password: Annotated[SecretStr, Field(min_length=1, max_length=1024)]
 
 
