@@ -18,7 +18,7 @@ export const ATTENDANCE_ENDPOINTS: readonly Endpoint[] = [
   { method: 'GET', path: '/public/visits/current/events', isPublic: true },
   { method: 'POST', path: '/public/visits/current/check-out', isPublic: true },
   { method: 'GET', path: '/gym-qr', isPublic: true },
-  { method: 'POST', path: '/gym-qr/displays', refusedRoles: ['coach', 'member'] },
+  { method: 'GET', path: '/gym-qr/validity', isPublic: true },
   { method: 'GET', path: '/public/gym-status', isPublic: true },
   { method: 'GET', path: '/opening-hours' },
   { method: 'PUT', path: '/opening-hours', data: {}, refusedRoles: ['staff', 'coach', 'member'] },

@@ -14,11 +14,7 @@ class GymQrRead(BaseModel):
     ]
 
 
-class GymQrDisplayCreated(BaseModel):
-    """What lets one screen show the QR, and nothing else."""
+class GymQrValidityRead(BaseModel):
+    """Whether a scanned code still counts."""
 
-    display_token: Annotated[
-        str,
-        Field(description="Send it back in the `X-Display-Token` header, never in a URL"),
-    ]
-    expires_at: datetime
+    is_current: Annotated[bool, Field(description="False for an old code and for a wrong one")]

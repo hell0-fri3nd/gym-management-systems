@@ -1,4 +1,4 @@
 from .code import is_qr_code_current
-from .display import GymQrDisplayService, GymQrService
+from .current import GymQrService
 
-__all__ = ["GymQrDisplayService", "GymQrService", "is_qr_code_current"]
+__all__ = ["GymQrService", "is_qr_code_current"]

@@ -6,9 +6,9 @@ from datetime import UTC, datetime, timedelta
 from app.core.clock import utc_now
 from app.core.config import get_settings
 
-CODE_LIFETIME = timedelta(minutes=2)
-# Codes before this one that still count, so there is time to fill in the form
-EARLIER_CODES = 2
+CODE_LIFETIME = timedelta(minutes=1)
+# Codes before this one that still count: at least 4 minutes to fill in the form
+EARLIER_CODES = 4
 CODE_BYTES = 9
 
 

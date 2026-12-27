@@ -2,7 +2,6 @@
 
 import { WifiOff } from 'lucide-react';
 
-import { formatGymTime } from '@/lib/clock';
 import type { GymQr } from '@/types/gym-qr';
 
 import { useGymQr } from '../_lib/use-gym-qr';
@@ -22,11 +21,6 @@ const CustomLiveQr = ({ address, firstQr }: CustomLiveQrProps) => {
   return (
     <div className="flex w-full max-w-sm flex-col gap-3">
       <CustomGymQr address={address} code={qr.code} />
-      {isConnected && (
-        <p className="text-center text-sm text-muted-foreground tabular-nums">
-          New code at {formatGymTime(qr.changes_at)}
-        </p>
-      )}
       <p role="status" className="flex items-center justify-center gap-2 text-center text-sm text-expiring empty:hidden">
         {!isConnected && (
           <>

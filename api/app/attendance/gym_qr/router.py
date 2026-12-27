@@ -1,36 +1,28 @@
-from http import HTTPStatus
+from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Query
 
 from app.core.error_schemas import ErrorResponse
-from app.core.security import RequireRole, Role
 
-from .dependencies import DisplayToken, GymQrDisplayServiceDep, GymQrServiceDep
-from .schemas import GymQrDisplayCreated, GymQrRead
+from .dependencies import GymQrServiceDep
+from .schemas import GymQrRead, GymQrValidityRead
 
 router = APIRouter(prefix="/gym-qr", tags=["gym-qr"])
 
 
+@router.get("", response_model=GymQrRead, summary="Read the code the gym's QR shows now")
+async def read_gym_qr(service: GymQrServiceDep) -> GymQrRead:
+    return await service.read()
+
+
 @router.get(
-    "",
-    response_model=GymQrRead,
-    summary="Read the code the gym's QR shows now",
-    responses={401: {"model": ErrorResponse, "description": "`invalid_display_token`"}},
+    "/validity",
+    response_model=GymQrValidityRead,
+    summary="Check whether a scanned code still counts",
+    responses={422: {"model": ErrorResponse, "description": "The code is missing or too long"}},
 )
-async def read_gym_qr(display_token: DisplayToken, service: GymQrServiceDep) -> GymQrRead:
-    return await service.read(display_token)
-
-
-@router.post(
-    "/displays",
-    response_model=GymQrDisplayCreated,
-    status_code=HTTPStatus.CREATED,
-    summary="Let this screen show the gym's QR",
-    dependencies=[Depends(RequireRole(Role.STAFF, Role.ADMIN))],
-    responses={
-        401: {"model": ErrorResponse, "description": "Not signed in"},
-        403: {"model": ErrorResponse, "description": "Not Staff or an Admin"},
-    },
-)
-async def start_display(service: GymQrDisplayServiceDep) -> GymQrDisplayCreated:
-    return await service.start()
+async def check_gym_qr(
+    code: Annotated[str, Query(min_length=1, max_length=64, description="From the scanned QR")],
+    service: GymQrServiceDep,
+) -> GymQrValidityRead:
+    return await service.check(code)

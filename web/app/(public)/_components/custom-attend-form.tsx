@@ -10,7 +10,7 @@ import { formatLongDate } from '@/lib/format';
 
 type CustomAttendFormProps = {
   date: string;
-  qrCode?: string;
+  qrCode: string;
   shouldFocus: boolean;
 };
 
@@ -75,7 +75,7 @@ const CustomAttendForm = ({ date, qrCode, shouldFocus }: CustomAttendFormProps) 
         <p className="text-sm text-muted-foreground">{formatLongDate(date)}</p>
       </div>
       <form method="post" noValidate onSubmit={handleSubmit} onChange={handleChange} className="flex flex-col gap-5">
-        {qrCode && <input type="hidden" name="qr_code" value={qrCode} />}
+        <input type="hidden" name="qr_code" value={qrCode} />
         <CustomField id="email" label="Email" hint="Members, use the email on your account." error={errors.email}>
           <Input name="email" type="email" autoComplete="email" autoCapitalize="none" autoFocus={shouldFocus} />
         </CustomField>

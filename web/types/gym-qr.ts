@@ -6,10 +6,6 @@ export const gymQrSchema = z.object({
   seconds_left: z.number().int().positive(),
 });
 
-export const gymQrDisplaySchema = z.object({
-  display_token: z.string().min(1),
-  expires_at: z.iso.datetime({ offset: true }),
-});
+export const gymQrValiditySchema = z.object({ is_current: z.boolean() });
 
 export type GymQr = z.infer<typeof gymQrSchema>;
-export type GymQrDisplay = z.infer<typeof gymQrDisplaySchema>;

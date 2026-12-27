@@ -1,7 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 
-import { Button } from '@/components/ui/button';
 import { signInParamsSchema } from '@/lib/sign-in-paths';
 
 import CustomSignInForm from '../_components/custom-sign-in-form';
@@ -22,12 +20,9 @@ const SignInPage = async ({ searchParams }: PageProps<'/sign-in'>) => {
     >
       {reason && <CustomSignInNotice reason={reason} />}
       <CustomSignInForm returnPath={next} />
-      <div className="flex flex-col gap-3 border-t pt-8">
-        <Button variant="outline" asChild className="w-full">
-          <Link href="/attend">Check in as a guest</Link>
-        </Button>
-        <p className="text-center text-xs text-muted-foreground">No account needed. Pay at the front desk.</p>
-      </div>
+      <p className="border-t pt-8 text-center text-xs text-muted-foreground">
+        No account? Scan the QR at the front desk to check in as a guest.
+      </p>
     </CustomSignInFrame>
   );
 };

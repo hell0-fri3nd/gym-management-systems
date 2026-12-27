@@ -8,6 +8,7 @@ import { createTestPerson } from '../support/people';
 import { chooseTestDayPass, findRow, findVisits, registerMember } from './attendance';
 
 const WAITING = 'Waiting for you';
+const OLD_CODE = 'oldcode00001';
 
 const openPhone = async (browser: Browser): Promise<Page> => {
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
@@ -15,18 +16,19 @@ const openPhone = async (browser: Browser): Promise<Page> => {
   return context.newPage();
 };
 
+const fetchQrCode = async (page: Page): Promise<string> => {
+  const answer = await page.request.get('/qr/code');
+
+  return z.object({ code: z.string() }).parse(await answer.json()).code;
+};
+
 const readQrCode = async (screen: Page): Promise<string> => {
   await screen.goto('/qr');
   const image = screen.getByRole('img', { name: /^QR code that opens / });
-  const startButton = screen.getByRole('button', { name: 'Show the QR' });
 
-  await expect(image.or(startButton)).toBeVisible();
-  if (await startButton.isVisible()) await startButton.click();
   await expect(image).toBeVisible();
 
-  const answer = await screen.request.get('/qr/code');
-
-  return z.object({ code: z.string() }).parse(await answer.json()).code;
+  return fetchQrCode(screen);
 };
 
 const drawQr = (address: string): string =>
@@ -34,28 +36,21 @@ const drawQr = (address: string): string =>
     .flatMap((row, y) => row.flatMap((isDark, x) => (isDark ? [`M${x} ${y}h1v1h-1z`] : [])))
     .join('');
 
-const sendForm = async (phone: Page, { name, email }: { name: string; email: string }, qrCode?: string) => {
-  await phone.goto(qrCode ? `/attend?qr=${qrCode}` : '/attend');
+const sendForm = async (phone: Page, { name, email }: { name: string; email: string }) => {
+  await phone.goto(`/attend?qr=${await fetchQrCode(phone)}`);
   await phone.getByLabel('Email').fill(email);
   await phone.getByLabel('Full name').fill(name);
   await phone.getByRole('checkbox', { name: /privacy notice/ }).check();
   await phone.getByRole('button', { name: 'Check in' }).click();
 };
 
-test('staff start the QR screen, and it stays on without their session', async ({ page, baseURL }) => {
-  const code = await readQrCode(page);
-  const image = page.getByRole('img', { name: `QR code that opens ${baseURL}/attend` });
+test('anyone opens the QR screen without signing in', async ({ browser, baseURL }) => {
+  const phone = await openPhone(browser);
+  const code = await readQrCode(phone);
+  const image = phone.getByRole('img', { name: `QR code that opens ${baseURL}/attend` });
 
   await expect(image.locator('path')).toHaveAttribute('d', drawQr(`${baseURL}/attend?qr=${code}`));
-  await expect(page.getByText(/^New code at \d+:\d[02468] [AP]M$/)).toBeVisible();
-  const cookies = await page.context().cookies(`${baseURL}/qr`);
-  expect(cookies.find(({ name }) => name === 'display_token')).toMatchObject({ httpOnly: true, path: '/qr' });
-
-  await page.context().clearCookies({ name: /^(access|refresh)_token$/ });
-  await page.reload();
-  await expect(image).toBeVisible();
-  await page.goto('/check-in');
-  await expect(page).toHaveURL(/\/sign-in/);
+  await phone.context().close();
 });
 
 test('the QR changes by itself, and says when it lost its connection', async ({ page, baseURL }) => {
@@ -80,45 +75,27 @@ test('the QR changes by itself, and says when it lost its connection', async ({ 
   await expect(page.getByText('No connection. Trying again.')).toBeHidden();
 });
 
-test('nobody opens the QR screen without signing in', async ({ browser }) => {
+test('the attendance form opens only from the QR', async ({ browser }) => {
   const phone = await openPhone(browser);
 
-  await phone.goto('/qr');
-  await expect(phone).toHaveURL(/\/sign-in\?next=%2Fqr$/);
-  expect((await phone.request.get('/qr/code')).status()).toBe(401);
-  await phone.context().close();
-});
+  await phone.goto('/attend');
+  await expect(phone.getByRole('heading', { name: 'Scan the gym’s QR to check in' })).toBeVisible();
+  await expect(phone.getByLabel('Email')).toBeHidden();
 
-test('the sign-in page lets a guest go to the attendance form', async ({ browser }) => {
-  const phone = await openPhone(browser);
+  await phone.goto(`/attend?qr=${OLD_CODE}`);
+  await expect(phone.getByRole('heading', { name: 'This QR code is wrong or too old' })).toBeVisible();
+  await expect(phone.getByLabel('Email')).toBeHidden();
 
-  await phone.goto('/sign-in');
-  await phone.getByRole('link', { name: 'Check in as a guest' }).click();
-  await expect(phone).toHaveURL(/\/attend$/);
+  await phone.goto(`/attend?qr=${await fetchQrCode(phone)}`);
   await expect(phone.getByRole('heading', { name: 'Check in', exact: true })).toBeVisible();
   await phone.context().close();
-});
-
-test('a member whose code is old or missing waits for staff', async ({ browser }) => {
-  for (const qrCode of [undefined, 'oldcode00001']) {
-    const phone = await openPhone(browser);
-    const member = await registerMember('Away');
-
-    await sendForm(phone, member, qrCode);
-    await expect(phone.getByRole('heading', { name: 'Show this screen at the desk' })).toBeVisible();
-    const [visit] = await findVisits('waiting', member.name);
-    expect(visit).toMatchObject({ state: 'waiting', person: { id: member.id } });
-
-    await callApi('staff', `/visits/${visit?.id}/undo`, z.unknown(), { method: 'POST' });
-    await phone.context().close();
-  }
 });
 
 test('the attendance form refuses missing details and keeps what was typed', async ({ browser }) => {
   const phone = await openPhone(browser);
   const { name } = createTestPerson('Unsent');
 
-  await phone.goto('/attend');
+  await phone.goto(`/attend?qr=${await fetchQrCode(phone)}`);
   await phone.getByLabel('Full name').fill(name);
   await phone.getByRole('button', { name: 'Check in' }).click();
 
@@ -161,16 +138,16 @@ test('a guest waits, pays at the desk, comes in, and leaves through the desk', a
   await expect(page.getByText(`${guest.name} checked out`)).toBeVisible();
   expect(await findVisits('done_today', guest.name)).toMatchObject([{ state: 'checked_out' }]);
 
-  await phone.goto('/attend');
+  await phone.goto(`/attend?qr=${await fetchQrCode(phone)}`);
   await expect(phone.getByRole('heading', { name: 'Check in', exact: true })).toBeVisible();
   await phone.context().close();
 });
 
-test('a member who scans the QR comes in and leaves with the form alone', async ({ browser, page }) => {
+test('a member who scans the QR comes in and leaves with the form alone', async ({ browser }) => {
   const phone = await openPhone(browser);
   const member = await registerMember('Phone');
 
-  await sendForm(phone, member, await readQrCode(page));
+  await sendForm(phone, member);
   await expect(phone.getByRole('heading', { name: 'You’re checked in' })).toBeVisible();
   expect(await findVisits('done_today', member.name)).toMatchObject([
     { state: 'checked_in', method: 'qr_form', person: { id: member.id } },
@@ -186,11 +163,11 @@ test('a member who scans the QR comes in and leaves with the form alone', async 
   await phone.context().close();
 });
 
-test('a phone can be handed to someone else without ending the visit', async ({ browser, page }) => {
+test('a phone can be handed to someone else without ending the visit', async ({ browser }) => {
   const phone = await openPhone(browser);
   const member = await registerMember('Shared');
 
-  await sendForm(phone, member, await readQrCode(page));
+  await sendForm(phone, member);
   await expect(phone.getByRole('heading', { name: 'You’re checked in' })).toBeVisible();
   await phone.reload();
   await phone.getByRole('button', { name: 'Check in someone else' }).click();

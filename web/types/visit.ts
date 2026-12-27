@@ -65,7 +65,7 @@ export const attendVisitSchema = z.object({
 
 export const attendVisitCreatedSchema = attendVisitSchema.extend({ visit_code: z.string().min(1) });
 
-const qrCodeSchema = z.string().max(64);
+const qrCodeSchema = z.string().min(1).max(64);
 
 export const attendParamsSchema = z.object({ qr: qrCodeSchema.optional().catch(undefined) });
 
@@ -76,7 +76,7 @@ export const attendFormSchema = z.object({
   name: requiredTextSchema('Enter your full name.').max(200, 'Use at most 200 characters.'),
   contact_number: optionalContactNumberSchema,
   has_consented: z.literal('on', 'Tick the box to agree before you check in.').transform(() => true),
-  qr_code: qrCodeSchema.optional(),
+  qr_code: qrCodeSchema,
 });
 
 export type Visit = z.infer<typeof visitSchema>;

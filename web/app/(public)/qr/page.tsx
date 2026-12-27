@@ -3,12 +3,9 @@ import { headers } from 'next/headers';
 import { LogOut } from 'lucide-react';
 
 import { gymQrData } from '@/data/gym-qr';
-import { readDisplayToken } from '@/lib/display-token';
-import { requireRole } from '@/lib/session';
 
 import CustomLiveQr from '../_components/custom-live-qr';
 import CustomQrFrame from '../_components/custom-qr-frame';
-import CustomQrStart from '../_components/custom-qr-start';
 
 export const metadata: Metadata = { title: 'Check in or out' };
 
@@ -21,24 +18,8 @@ const getAttendAddress = (requestHeaders: Headers) => {
   return `${protocol}://${host}/attend`;
 };
 
-const findQr = async () => {
-  const displayToken = await readDisplayToken();
-
-  return displayToken ? gymQrData.find(displayToken) : null;
-};
-
 const QrPage = async () => {
-  const [requestHeaders, qr] = await Promise.all([headers(), findQr()]);
-
-  if (!qr) {
-    await requireRole('/qr');
-
-    return (
-      <CustomQrFrame>
-        <CustomQrStart />
-      </CustomQrFrame>
-    );
-  }
+  const [requestHeaders, qr] = await Promise.all([headers(), gymQrData.get()]);
 
   return (
     <CustomQrFrame footer="Members can also check in from the gym app. No phone? Ask the staff.">

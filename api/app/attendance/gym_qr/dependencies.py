@@ -1,17 +1,7 @@
 from typing import Annotated
 
-from fastapi import Depends, Header
+from fastapi import Depends
 
-from .services import GymQrDisplayService, GymQrService
+from .services import GymQrService
 
-GymQrDisplayServiceDep = Annotated[GymQrDisplayService, Depends()]
 GymQrServiceDep = Annotated[GymQrService, Depends()]
-DisplayToken = Annotated[
-    str,
-    Header(
-        alias="X-Display-Token",
-        min_length=1,
-        max_length=1024,
-        description="From starting the screen",
-    ),
-]

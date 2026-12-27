@@ -1,22 +1,18 @@
 import 'server-only';
 
 import { apiFetch } from '@/data/api-client';
-import { UnauthorizedError } from '@/lib/errors';
-import { type GymQr, type GymQrDisplay, gymQrDisplaySchema, gymQrSchema } from '@/types/gym-qr';
-
-const nullWhenEnded = (error: unknown) => {
-  if (error instanceof UnauthorizedError) return null;
-  throw error;
-};
+import { toQueryString } from '@/lib/query';
+import { type GymQr, gymQrSchema, gymQrValiditySchema } from '@/types/gym-qr';
 
 export const gymQrData = {
-  startDisplay: (): Promise<GymQrDisplay> =>
-    apiFetch('/gym-qr/displays', { method: 'POST', schema: gymQrDisplaySchema }),
+  get: (): Promise<GymQr> => apiFetch('/gym-qr', { schema: gymQrSchema, isPublic: true }),
 
-  find: (displayToken: string): Promise<GymQr | null> =>
-    apiFetch('/gym-qr', {
-      headers: { 'X-Display-Token': displayToken },
-      schema: gymQrSchema,
+  isCurrent: async (code: string): Promise<boolean> => {
+    const validity = await apiFetch(`/gym-qr/validity${toQueryString({ code })}`, {
+      schema: gymQrValiditySchema,
       isPublic: true,
-    }).catch(nullWhenEnded),
+    });
+
+    return validity.is_current;
+  },
 };

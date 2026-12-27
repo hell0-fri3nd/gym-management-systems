@@ -9,7 +9,6 @@ testOpenPages([
 
 testRefusedPages([
   '/check-in',
-  '/qr',
   '/members',
   '/members/new',
   '/payments',

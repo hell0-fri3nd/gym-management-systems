@@ -9,16 +9,18 @@ import CustomAttendEnded from './custom-attend-ended';
 import CustomAttendForm from './custom-attend-form';
 import CustomAttendLiveRefresh from './custom-attend-live-refresh';
 import CustomAttendResult from './custom-attend-result';
+import CustomAttendScan from './custom-attend-scan';
 
 type CustomAttendFlowProps = {
   visit: AttendVisit | null;
   today: string;
   qrCode?: string;
+  hasRefusedQr: boolean;
 };
 
 const NO_ANSWER = 'No answer. Check your connection, then try again.';
 
-const CustomAttendFlow = ({ visit, today, qrCode }: CustomAttendFlowProps) => {
+const CustomAttendFlow = ({ visit, today, qrCode, hasRefusedQr }: CustomAttendFlowProps) => {
   const [seenVisit, setSeenVisit] = useState(visit);
   const [lastVisit, setLastVisit] = useState(visit);
   const [isReturning, setIsReturning] = useState(visit?.state === 'checked_in');
@@ -61,6 +63,7 @@ const CustomAttendFlow = ({ visit, today, qrCode }: CustomAttendFlowProps) => {
   const shownVisit = visit ?? lastVisit;
   const isWaiting = visit?.state === 'waiting' || visit?.state === 'waiting_to_leave';
 
+  if (!shownVisit && !qrCode) return <CustomAttendScan hasRefusedQr={hasRefusedQr} />;
   if (!shownVisit) return <CustomAttendForm date={today} qrCode={qrCode} shouldFocus={hasReset} />;
 
   if (!visit && !isPending && shownVisit.state !== 'checked_out') {

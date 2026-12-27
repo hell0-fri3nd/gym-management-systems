@@ -8,7 +8,6 @@ const MEMBER = ['member'] as const;
 export const ROUTE_ROLES = {
   '/dashboard': ROLES,
   '/check-in': FRONT_DESK,
-  '/qr': FRONT_DESK,
   '/members': FRONT_DESK,
   '/members/new': FRONT_DESK,
   '/members/[id]': FRONT_DESK,
