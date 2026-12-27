@@ -1,0 +1,571 @@
+Project gym_management_system {
+  database_type: 'PostgreSQL'
+  Note: 'Draft. The reasons are in database-design.md'
+}
+
+// ===== identity =====
+
+Table identity.users [headercolor: #1D4ED8] {
+  id uuid [pk, default: `gen_random_uuid()`]
+  email varchar(320) [note: 'Lowercase. The service requires it for a member; optional for Staff, Coach and Admin']
+  name varchar(200) [not null, note: 'Full name']
+  contact_number varchar(11) [not null, note: '11 digits']
+  password_hash text [note: 'Argon2id. Empty until the person sets a password']
+  password_changed_at timestamptz
+  pin_hash text [note: 'Staff only. Hashed like a password']
+  specialty varchar(100) [note: 'Coach only. Strength and mobility']
+  account_number varchar(16) [note: 'Member only. GYM-00000, from a PostgreSQL sequence. Never used again']
+  birth_date date [note: 'Member only']
+  emergency_contact_name varchar(200) [note: 'Member only']
+  emergency_contact_number varchar(11) [note: 'Member only. 11 digits']
+  consented_at timestamptz [note: 'Member only. Agreed to the privacy notice']
+  reminders_stopped_at timestamptz [note: 'Member only. Replied STOP']
+  is_active boolean [not null, default: true, note: 'Accounts are turned off, never deleted']
+  last_seen_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  created_by uuid [not null]
+  updated_at timestamptz [not null, default: `now()`]
+  updated_by uuid [not null]
+  deleted_at timestamptz
+  deleted_by uuid
+
+  checks {
+    `email = lower(email)` [name: 'ck_users_email']
+    `contact_number ~ '^[0-9]{11}$'` [name: 'ck_users_contact_number']
+    `account_number ~ '^GYM-[0-9]{5,}$'` [name: 'ck_users_account_number']
+    `emergency_contact_number ~ '^[0-9]{11}$'` [name: 'ck_users_emergency_contact_number']
+    `num_nonnulls(account_number, birth_date, emergency_contact_name, emergency_contact_number, consented_at) in (0, 5)` [name: 'ck_users_consented_at']
+  }
+
+  indexes {
+    email [unique, name: 'uq_users_email', note: 'where deleted_at is null']
+    contact_number [unique, name: 'uq_users_contact_number', note: 'where deleted_at is null']
+    account_number [unique, name: 'uq_users_account_number']
+    name [name: 'ix_users_name', note: 'GIN, gin_trgm_ops']
+  }
+
+  Note: 'Everyone who can sign in, and what the gym keeps about a member. FR-1 to FR-7, FR-20.'
+}
+
+Table identity.roles [headercolor: #1D4ED8] {
+  id uuid [pk, default: `gen_random_uuid()`]
+  name varchar(32) [not null, note: 'admin, staff, coach, member']
+  created_at timestamptz [not null, default: `now()`]
+  created_by uuid [not null]
+  updated_at timestamptz [not null, default: `now()`]
+  updated_by uuid [not null]
+
+  checks {
+    `name in ('admin', 'staff', 'coach', 'member')` [name: 'ck_roles_name']
+  }
+
+  indexes {
+    name [unique, name: 'uq_roles_name']
+  }
+
+  Note: 'Admin, Staff, Coach, Member. FR-4.'
+}
+
+Table identity.roles_users [headercolor: #1D4ED8] {
+  id uuid [pk, default: `gen_random_uuid()`]
+  role_id uuid [not null]
+  user_id uuid [not null]
+
+  indexes {
+    (role_id, user_id) [unique, name: 'uq_roles_users_role_id_user_id']
+    user_id [name: 'ix_roles_users_user_id']
+  }
+
+  Note: 'Which roles a person has; one person can have several. FR-4. No audit columns.'
+}
+
+Table identity.body_measurements [headercolor: #1D4ED8] {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id uuid [not null]
+  height_cm numeric(5,2) [not null, note: 'Always stored in metric']
+  weight_kg numeric(5,2) [not null]
+  created_at timestamptz [not null, default: `now()`]
+  created_by uuid [not null]
+  updated_at timestamptz [not null, default: `now()`]
+  updated_by uuid [not null]
+
+  checks {
+    `height_cm > 0` [name: 'ck_body_measurements_height_cm']
+    `weight_kg > 0` [name: 'ck_body_measurements_weight_kg']
+  }
+
+  indexes {
+    user_id [unique, name: 'uq_body_measurements_user_id']
+  }
+
+  Note: 'Latest height and weight, only when the person ticks the box. FR-28. Hard deleted.'
+}
+
+Ref fk_roles_users_roles: identity.roles_users.role_id > identity.roles.id [delete: restrict]
+Ref fk_roles_users_users: identity.roles_users.user_id > identity.users.id [delete: cascade]
+Ref fk_body_measurements_users: identity.body_measurements.user_id > identity.users.id [delete: cascade]
+
+TableGroup identity [color: #1D4ED8] {
+  identity.users
+  identity.roles
+  identity.roles_users
+  identity.body_measurements
+}
+
+// ===== billing =====
+
+Table billing.packages [headercolor: #15803D] {
+  id uuid [pk, default: `gen_random_uuid()`]
+  name varchar(100) [not null]
+  kind text [not null, note: 'day_pass, membership, coaching. Cannot change once sold']
+  length integer [not null, note: 'Sessions for coaching, days for the others']
+  price numeric(19,4) [not null, note: 'Today\'s price; what was paid is on the payment']
+  currency char(3) [not null, default: 'PHP']
+  is_on_sale boolean [not null, default: false, note: 'Off means hidden']
+  created_at timestamptz [not null, default: `now()`]
+  created_by uuid [not null]
+  updated_at timestamptz [not null, default: `now()`]
+  updated_by uuid [not null]
+
+  checks {
+    `kind in ('day_pass', 'membership', 'coaching')` [name: 'ck_packages_kind']
+    `length > 0 and (kind <> 'day_pass' or length = 1)` [name: 'ck_packages_length']
+    `price >= 0` [name: 'ck_packages_price']
+    `currency = 'PHP'` [name: 'ck_packages_currency']
+  }
+
+  indexes {
+    name [unique, name: 'uq_packages_name']
+  }
+
+  Note: 'What the gym sells. FR-8, FR-26.'
+}
+
+Table billing.payments [headercolor: #15803D] {
+  id uuid [pk, default: `gen_random_uuid()`]
+  member_user_id uuid [note: 'Id from identity.users, no foreign key']
+  guest_id uuid [note: 'Id from attendance.guests, no foreign key']
+  package_id uuid [not null]
+  item_name varchar(150) [not null, note: 'As sold: Monthly, renewal']
+  amount numeric(19,4) [not null, note: 'The price that day']
+  currency char(3) [not null, default: 'PHP']
+  method text [not null, note: 'cash, gcash']
+  received_by_user_id uuid [not null, note: 'Id from identity.users, no foreign key']
+  cancelled_at timestamptz
+  cancelled_by_user_id uuid [note: 'Id from identity.users, no foreign key. The Admin whose password was given']
+  cancel_reason text
+  created_at timestamptz [not null, default: `now()`]
+  created_by uuid [not null]
+  updated_at timestamptz [not null, default: `now()`]
+  updated_by uuid [not null]
+
+  checks {
+    `num_nonnulls(member_user_id, guest_id) = 1` [name: 'ck_payments_member_user_id_guest_id']
+    `amount >= 0` [name: 'ck_payments_amount']
+    `currency = 'PHP'` [name: 'ck_payments_currency']
+    `method in ('cash', 'gcash')` [name: 'ck_payments_method']
+    `num_nonnulls(cancelled_at, cancelled_by_user_id, cancel_reason) in (0, 3)` [name: 'ck_payments_cancelled_at']
+  }
+
+  indexes {
+    created_at [name: 'ix_payments_created_at']
+    (member_user_id, created_at) [name: 'ix_payments_member_user_id_created_at']
+    (guest_id, created_at) [name: 'ix_payments_guest_id_created_at']
+    (package_id, created_at) [name: 'ix_payments_package_id_created_at']
+    (received_by_user_id, created_at) [name: 'ix_payments_received_by_user_id_created_at']
+  }
+
+  Note: 'Every payment taken at the desk. FR-11, FR-12, FR-29. The time paid is created_at.'
+}
+
+Table billing.memberships [headercolor: #15803D] {
+  id uuid [pk, default: `gen_random_uuid()`]
+  member_user_id uuid [not null, note: 'Id from identity.users, no foreign key']
+  package_id uuid [not null, note: 'Kind membership']
+  payment_id uuid [not null]
+  starts_on date [not null, note: 'In Asia/Manila']
+  ends_on date [not null, note: 'Start + length − 1 day, as sold']
+  cancelled_at timestamptz [note: 'Set in the transaction that cancels its payment']
+  created_at timestamptz [not null, default: `now()`]
+  created_by uuid [not null]
+  updated_at timestamptz [not null, default: `now()`]
+  updated_by uuid [not null]
+
+  checks {
+    `ends_on >= starts_on` [name: 'ck_memberships_ends_on']
+  }
+
+  indexes {
+    payment_id [unique, name: 'uq_memberships_payment_id']
+    (member_user_id, ends_on) [name: 'ix_memberships_member_user_id_ends_on']
+    ends_on [name: 'ix_memberships_ends_on', note: 'where cancelled_at is null']
+    package_id [name: 'ix_memberships_package_id']
+  }
+
+  Note: 'A membership a member bought. FR-5, FR-9, FR-10. Constraint ex_memberships_member_user_id_starts_on_ends_on: exclude using gist (member_user_id with =, daterange(starts_on, ends_on, \'[]\') with &&) where (cancelled_at is null) deferrable initially deferred'
+}
+
+Table billing.coaching_packs [headercolor: #15803D] {
+  id uuid [pk, default: `gen_random_uuid()`]
+  member_user_id uuid [not null, note: 'Id from identity.users, no foreign key']
+  package_id uuid [not null, note: 'Kind coaching']
+  payment_id uuid [not null]
+  coach_user_id uuid [not null, note: 'Id from identity.users, no foreign key. An Admin can change it']
+  session_count integer [not null, note: 'Sessions bought, as sold']
+  created_at timestamptz [not null, default: `now()`]
+  created_by uuid [not null]
+  updated_at timestamptz [not null, default: `now()`]
+  updated_by uuid [not null]
+
+  checks {
+    `session_count > 0` [name: 'ck_coaching_packs_session_count']
+  }
+
+  indexes {
+    payment_id [unique, name: 'uq_coaching_packs_payment_id']
+    member_user_id [name: 'ix_coaching_packs_member_user_id']
+    coach_user_id [name: 'ix_coaching_packs_coach_user_id']
+    package_id [name: 'ix_coaching_packs_package_id']
+  }
+
+  Note: 'Coaching sessions a member bought, for one coach. FR-20, FR-21.'
+}
+
+Ref fk_payments_packages: billing.payments.package_id > billing.packages.id [delete: restrict]
+Ref fk_memberships_packages: billing.memberships.package_id > billing.packages.id [delete: restrict]
+Ref fk_memberships_payments: billing.memberships.payment_id > billing.payments.id [delete: restrict]
+Ref fk_coaching_packs_packages: billing.coaching_packs.package_id > billing.packages.id [delete: restrict]
+Ref fk_coaching_packs_payments: billing.coaching_packs.payment_id > billing.payments.id [delete: restrict]
+
+TableGroup billing [color: #15803D] {
+  billing.packages
+  billing.payments
+  billing.memberships
+  billing.coaching_packs
+}
+
+// ===== attendance =====
+
+Table attendance.guests [headercolor: #7E22CE] {
+  id uuid [pk, default: `gen_random_uuid()`]
+  name varchar(200) [not null]
+  contact_number varchar(11) [not null, note: '11 digits']
+  email varchar(320) [note: 'Lowercase']
+  consented_at timestamptz [not null, note: 'Agreed to the privacy notice']
+  member_user_id uuid [note: 'Id from identity.users, no foreign key. Set when Staff confirm the guest is this member']
+  created_at timestamptz [not null, default: `now()`]
+  created_by uuid [not null]
+  updated_at timestamptz [not null, default: `now()`]
+  updated_by uuid [not null]
+
+  checks {
+    `contact_number ~ '^[0-9]{11}$'` [name: 'ck_guests_contact_number']
+    `email = lower(email)` [name: 'ck_guests_email']
+  }
+
+  indexes {
+    contact_number [unique, name: 'uq_guests_contact_number']
+    member_user_id [name: 'ix_guests_member_user_id']
+  }
+
+  Note: 'Walk-ins without an account. FR-14, FR-16.'
+}
+
+Table attendance.opening_hours [headercolor: #7E22CE] {
+  id uuid [pk, default: `gen_random_uuid()`]
+  weekday smallint [note: '1 (Monday) to 7 (Sunday)']
+  holiday_date date [note: 'Wins over the weekday']
+  opening_time time [note: 'In Asia/Manila. Both times empty: closed that day']
+  closing_time time
+  created_at timestamptz [not null, default: `now()`]
+  created_by uuid [not null]
+  updated_at timestamptz [not null, default: `now()`]
+  updated_by uuid [not null]
+
+  checks {
+    `weekday between 1 and 7` [name: 'ck_opening_hours_weekday']
+    `num_nonnulls(weekday, holiday_date) = 1` [name: 'ck_opening_hours_weekday_holiday_date']
+    `num_nonnulls(opening_time, closing_time) in (0, 2) and (closing_time is null or closing_time > opening_time)` [name: 'ck_opening_hours_closing_time']
+  }
+
+  indexes {
+    weekday [unique, name: 'uq_opening_hours_weekday']
+    holiday_date [unique, name: 'uq_opening_hours_holiday_date']
+  }
+
+  Note: 'Weekly hours and holidays. FR-18, FR-26, and when open check-ins are closed.'
+}
+
+TableGroup attendance [color: #7E22CE] {
+  attendance.guests
+  attendance.opening_hours
+}
+
+// ===== coaching =====
+
+Table coaching.coach_availabilities [headercolor: #BE185D] {
+  id uuid [pk, default: `gen_random_uuid()`]
+  coach_user_id uuid [not null, note: 'Id from identity.users, no foreign key']
+  weekday smallint [note: '1 to 7, repeats every week']
+  available_date date [note: 'One date only']
+  start_time time [not null, note: 'In Asia/Manila']
+  end_time time [not null]
+  session_minutes integer [not null, note: 'Length of each session']
+  created_at timestamptz [not null, default: `now()`]
+  created_by uuid [not null]
+  updated_at timestamptz [not null, default: `now()`]
+  updated_by uuid [not null]
+
+  checks {
+    `weekday between 1 and 7` [name: 'ck_coach_availabilities_weekday']
+    `num_nonnulls(weekday, available_date) = 1` [name: 'ck_coach_availabilities_weekday_available_date']
+    `end_time > start_time` [name: 'ck_coach_availabilities_end_time']
+    `session_minutes > 0` [name: 'ck_coach_availabilities_session_minutes']
+  }
+
+  indexes {
+    (coach_user_id, weekday) [name: 'ix_coach_availabilities_coach_user_id_weekday']
+    (coach_user_id, available_date) [name: 'ix_coach_availabilities_coach_user_id_available_date']
+  }
+
+  Note: 'When a coach is open for sessions. FR-19, FR-20, FR-26.'
+}
+
+Table coaching.coaching_sessions [headercolor: #BE185D] {
+  id uuid [pk, default: `gen_random_uuid()`]
+  coaching_pack_id uuid [not null, note: 'Id from billing.coaching_packs, no foreign key']
+  coach_user_id uuid [not null, note: 'Id from identity.users, no foreign key. Who coached it; stays when the pack moves to another coach']
+  starts_at timestamptz [not null]
+  ends_at timestamptz [not null]
+  type varchar(50) [not null, note: 'Strength, Mobility']
+  status text [not null, default: 'scheduled', note: 'then done, missed or cancelled']
+  cancelled_at timestamptz
+  is_returned boolean [note: 'Set on cancelling: did the session go back to the pack']
+  created_at timestamptz [not null, default: `now()`]
+  created_by uuid [not null]
+  updated_at timestamptz [not null, default: `now()`]
+  updated_by uuid [not null]
+
+  checks {
+    `ends_at > starts_at` [name: 'ck_coaching_sessions_ends_at']
+    `status in ('scheduled', 'done', 'missed', 'cancelled')` [name: 'ck_coaching_sessions_status']
+    `(status = 'cancelled') = (cancelled_at is not null)` [name: 'ck_coaching_sessions_cancelled_at']
+    `(status = 'cancelled') = (is_returned is not null)` [name: 'ck_coaching_sessions_is_returned']
+  }
+
+  indexes {
+    (coach_user_id, starts_at) [name: 'ix_coaching_sessions_coach_user_id_starts_at']
+    (coaching_pack_id, starts_at) [name: 'ix_coaching_sessions_coaching_pack_id_starts_at']
+    starts_at [name: 'ix_coaching_sessions_starts_at', note: 'where status = \'scheduled\'']
+  }
+
+  Note: 'Booked sessions. FR-20, FR-21. The member is the pack\'s member. Constraint ex_coaching_sessions_coach_user_id_starts_at_ends_at: exclude using gist (coach_user_id with =, tstzrange(starts_at, ends_at) with &&) where (status <> \'cancelled\')'
+}
+
+TableGroup coaching [color: #BE185D] {
+  coaching.coach_availabilities
+  coaching.coaching_sessions
+}
+
+// ===== notifications =====
+
+Table notifications.reminder_settings [headercolor: #0F766E] {
+  id uuid [pk, default: `gen_random_uuid()`]
+  is_enabled boolean [not null, default: true]
+  is_7_days_before_enabled boolean [not null, default: true]
+  is_3_days_before_enabled boolean [not null, default: true]
+  is_end_day_enabled boolean [not null, default: false]
+  is_3_days_after_enabled boolean [not null, default: true]
+  is_app_enabled boolean [not null, default: true, note: 'The bell, and a phone alert if allowed']
+  is_text_enabled boolean [not null, default: true]
+  is_email_enabled boolean [not null, default: true]
+  send_time time [not null, default: '10:00', note: 'In Asia/Manila.']
+  message text [not null, note: 'With [first name], [package], [end date]']
+  created_at timestamptz [not null, default: `now()`]
+  created_by uuid [not null]
+  updated_at timestamptz [not null, default: `now()`]
+  updated_by uuid [not null]
+
+  checks {
+    `send_time between '08:00' and '20:00'` [name: 'ck_reminder_settings_send_time']
+  }
+
+  indexes {
+    `true` [unique, name: 'uq_reminder_settings_singleton']
+  }
+
+  Note: 'One row: how renewal reminders are sent. FR-22.'
+}
+
+Table notifications.notifications [headercolor: #0F766E] {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id uuid [not null, note: 'Id from identity.users, no foreign key']
+  kind varchar(48) [not null, note: 'renewal_reminder, session_cancelled']
+  channel text [not null, note: 'app, push, text, email']
+  title varchar(200) [not null]
+  body text [not null, note: 'Never a password link or a code']
+  status text [not null, default: 'pending', note: 'then sent or failed']
+  failure_reason text [note: 'wrong number']
+  sent_at timestamptz
+  read_at timestamptz [note: 'Bell only']
+  dismissed_at timestamptz [note: 'The member closed the notice']
+  membership_id uuid [note: 'Id from billing.memberships, no foreign key. The membership a reminder is about']
+  reminder_offset_days smallint [note: '-7, -3, 0, 3. Empty when Staff sent it by hand']
+  created_at timestamptz [not null, default: `now()`]
+  created_by uuid [not null]
+  updated_at timestamptz [not null, default: `now()`]
+  updated_by uuid [not null]
+
+  checks {
+    `channel in ('app', 'push', 'text', 'email')` [name: 'ck_notifications_channel']
+    `status in ('pending', 'sent', 'failed')` [name: 'ck_notifications_status']
+    `(status = 'failed') = (failure_reason is not null)` [name: 'ck_notifications_failure_reason']
+    `reminder_offset_days in (-7, -3, 0, 3) and membership_id is not null or reminder_offset_days is null` [name: 'ck_notifications_reminder_offset_days']
+  }
+
+  indexes {
+    (membership_id, reminder_offset_days, channel) [unique, name: 'uq_notifications_membership_id_reminder_offset_days_channel']
+    (user_id, created_at) [name: 'ix_notifications_user_id_created_at']
+    (kind, created_at) [name: 'ix_notifications_kind_created_at']
+    created_at [name: 'ix_notifications_created_at', note: 'where status = \'pending\'']
+  }
+
+  Note: 'Everything sent to a person, one row per channel. FR-22 to FR-24.'
+}
+
+Table notifications.push_subscriptions [headercolor: #0F766E] {
+  id uuid [pk, default: `gen_random_uuid()`]
+  user_id uuid [not null, note: 'Id from identity.users, no foreign key']
+  endpoint text [not null, note: 'From the browser']
+  keys jsonb [not null, note: 'The browser\'s shape, not ours']
+  created_at timestamptz [not null, default: `now()`]
+  created_by uuid [not null]
+  updated_at timestamptz [not null, default: `now()`]
+  updated_by uuid [not null]
+
+  indexes {
+    endpoint [unique, name: 'uq_push_subscriptions_endpoint']
+    user_id [name: 'ix_push_subscriptions_user_id']
+  }
+
+  Note: 'Phones that allow alerts. FR-23.'
+}
+
+TableGroup notifications [color: #0F766E] {
+  notifications.reminder_settings
+  notifications.notifications
+  notifications.push_subscriptions
+}
+
+// ===== messenger =====
+
+Table messenger.messenger_connections [headercolor: #4338CA] {
+  id uuid [pk, default: `gen_random_uuid()`]
+  page_id varchar(64) [not null, note: 'Facebook\'s id']
+  page_name varchar(200) [not null]
+  token_reference text [note: 'Where the token is in the secret store. Never the token. Empty when the Page is disconnected']
+  is_enabled boolean [not null, default: false, note: 'until tested and turned on']
+  can_answer_opening_hours boolean [not null, default: true]
+  can_answer_prices boolean [not null, default: true]
+  can_answer_how_busy boolean [not null, default: true]
+  can_answer_coaching_times boolean [not null, default: true]
+  can_answer_sign_up boolean [not null, default: true]
+  is_handover_on_request boolean [not null, default: true, note: 'They ask for a person']
+  is_handover_on_doubt boolean [not null, default: true, note: 'The assistant is not sure']
+  is_handover_on_sensitive boolean [not null, default: true, note: 'Complaint, refund or injury']
+  answer_schedule text [not null, default: 'always', note: 'See Open questions']
+  first_message text [not null]
+  last_tested_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  created_by uuid [not null]
+  updated_at timestamptz [not null, default: `now()`]
+  updated_by uuid [not null]
+
+  indexes {
+    `true` [unique, name: 'uq_messenger_connections_singleton']
+  }
+
+  Note: 'The gym\'s Facebook Page and the assistant\'s settings. FR-25, FR-26.'
+}
+
+Table messenger.messenger_conversations [headercolor: #4338CA] {
+  id uuid [pk, default: `gen_random_uuid()`]
+  messenger_connection_id uuid [not null]
+  sender_id varchar(64) [not null, note: 'Facebook\'s id for the person']
+  first_name varchar(100) [not null]
+  topic varchar(100) [note: 'Monthly price']
+  status text [not null, default: 'bot', note: 'waiting_for_staff, staff_replied']
+  last_message_at timestamptz [not null, note: 'The 24-hour and 7-day limits count from here']
+  created_at timestamptz [not null, default: `now()`]
+  created_by uuid [not null]
+  updated_at timestamptz [not null, default: `now()`]
+  updated_by uuid [not null]
+
+  checks {
+    `status in ('bot', 'waiting_for_staff', 'staff_replied')` [name: 'ck_messenger_conversations_status']
+  }
+
+  indexes {
+    (messenger_connection_id, last_message_at) [name: 'ix_messenger_conversations_connection_id_last_message_at']
+    (sender_id, last_message_at) [name: 'ix_messenger_conversations_sender_id_last_message_at']
+  }
+
+  Note: 'Who asked about what and who handled it. No message text. FR-25, FR-26.'
+}
+
+Ref fk_messenger_conversations_messenger_connections: messenger.messenger_conversations.messenger_connection_id > messenger.messenger_connections.id [delete: restrict]
+
+TableGroup messenger [color: #4338CA] {
+  messenger.messenger_connections
+  messenger.messenger_conversations
+}
+
+// ===== public =====
+
+Table public.audit_events [headercolor: #52525B] {
+  id uuid [pk, default: `gen_random_uuid()`]
+  occurred_at timestamptz [not null, default: `now()`]
+  recorded_at timestamptz [not null, default: `now()`]
+  occurred_date date [note: 'Generated from occurred_at, in UTC']
+  occurred_time time [note: 'Generated from occurred_at, in UTC']
+  action varchar(48) [not null, note: '<resource>.<verb>, e.g. invoice.approve']
+  outcome varchar(16) [not null, note: 'success, failure, denied']
+  severity varchar(16) [not null, note: 'info, warning, error, critical']
+  reason text
+  actor_type varchar(16) [not null, note: 'user, service, system, anonymous']
+  actor_id uuid
+  actor_email varchar(320)
+  actor_role varchar(32)
+  session_hash char(64)
+  target_type varchar(48)
+  target_id uuid
+  target_label text
+  changes jsonb [note: 'Changed fields only, with before and after']
+  source_ip inet
+  geo_country varchar(64)
+  geo_city varchar(128)
+  user_agent text
+  request_id uuid
+  http_method varchar(8)
+  http_path text
+  http_status integer
+  page_path text
+  service varchar(32) [not null]
+  source varchar(16) [note: 'web, api, job']
+  version varchar(32) [note: 'The application version']
+  environment varchar(16)
+
+  indexes {
+    occurred_at [name: 'ix_audit_events_occurred_at']
+    occurred_date [name: 'ix_audit_events_occurred_date']
+    request_id [name: 'ix_audit_events_request_id']
+    (action, occurred_at) [name: 'ix_audit_events_action_occurred_at']
+    (actor_id, occurred_at) [name: 'ix_audit_events_actor_id_occurred_at']
+    (target_type, target_id, occurred_at) [name: 'ix_audit_events_target_type_target_id_occurred_at']
+  }
+  Note: 'Append only. No foreign keys: an event outlives the row and the user it names'
+}
+
+TableGroup public [color: #52525B] {
+  public.audit_events
+}
