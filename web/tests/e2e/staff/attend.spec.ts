@@ -1,7 +1,8 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
+import { QRCodeSVG } from 'qrcode.react';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { z } from 'zod';
-
-import { createQrCode } from '../../../app/(public)/_lib/qr-code';
 
 import { callApi } from '../support/api';
 import { createTestPerson } from '../support/people';
@@ -31,10 +32,11 @@ const readQrCode = async (screen: Page): Promise<string> => {
   return fetchQrCode(screen);
 };
 
-const drawQr = (address: string): string =>
-  createQrCode(address)
-    .flatMap((row, y) => row.flatMap((isDark, x) => (isDark ? [`M${x} ${y}h1v1h-1z`] : [])))
-    .join('');
+const drawQr = (address: string): string => {
+  const drawing = renderToStaticMarkup(createElement(QRCodeSVG, { value: address, level: 'M' }));
+
+  return [...drawing.matchAll(/ d="([^"]+)"/g)].at(-1)?.[1] ?? '';
+};
 
 const sendForm = async (phone: Page, { name, email }: { name: string; email: string }) => {
   await phone.goto(`/attend?qr=${await fetchQrCode(phone)}`);
@@ -49,14 +51,14 @@ test('anyone opens the QR screen without signing in', async ({ browser, baseURL 
   const code = await readQrCode(phone);
   const image = phone.getByRole('img', { name: `QR code that opens ${baseURL}/attend` });
 
-  await expect(image.locator('path')).toHaveAttribute('d', drawQr(`${baseURL}/attend?qr=${code}`));
+  await expect(image.locator('path').last()).toHaveAttribute('d', drawQr(`${baseURL}/attend?qr=${code}`));
   await phone.context().close();
 });
 
 test('the QR changes by itself, and says when it lost its connection', async ({ page, baseURL }) => {
   await page.clock.install();
   await readQrCode(page);
-  const drawing = page.getByRole('img', { name: `QR code that opens ${baseURL}/attend` }).locator('path');
+  const drawing = page.getByRole('img', { name: `QR code that opens ${baseURL}/attend` }).locator('path').last();
   const changesAt = new Date(Date.now() + 120_000).toISOString();
 
   await page.route('**/qr/code', (route) =>
