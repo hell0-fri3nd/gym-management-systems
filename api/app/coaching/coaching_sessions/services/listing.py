@@ -1,5 +1,6 @@
 from datetime import timedelta
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import Depends
 from sqlalchemy import ColumnElement, false, func, or_, select, true
@@ -31,8 +32,13 @@ class CoachingSessionService:
         self.reads = reads
 
     async def list_sessions(self, filters: SessionFilters) -> Page[SessionRead]:
-        """List sessions: a member's or a coach's own, all of them for Staff and Admin."""
+        """List sessions: a member's or a coach's own, all of them for Staff and Admin.
+
+        Filters are added to that rule, so a member the user may not see gives an empty page.
+        """
         conditions = [await self._is_visible(), *_matches(filters)]
+        if filters.member_user_id:
+            conditions.append(await self._is_booked_by(filters.member_user_id))
         total = await self.session.scalar(
             select(func.count()).select_from(CoachingSession).where(*conditions)
         )
@@ -55,9 +61,12 @@ class CoachingSessionService:
         if has_role(self.user, Role.COACH):
             visible.append(CoachingSession.coach_user_id == self.user.id)
         if has_role(self.user, Role.MEMBER):
-            packs = await self.packs.list_for_member(self.user.id)
-            visible.append(CoachingSession.coaching_pack_id.in_([pack.id for pack in packs]))
+            visible.append(await self._is_booked_by(self.user.id))
         return or_(*visible)
+
+    async def _is_booked_by(self, member_id: UUID) -> ColumnElement[bool]:
+        packs = await self.packs.list_for_member(member_id)
+        return CoachingSession.coaching_pack_id.in_([pack.id for pack in packs])
 
 
 def _matches(filters: SessionFilters) -> list[ColumnElement[bool]]:

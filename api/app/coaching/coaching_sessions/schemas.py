@@ -13,8 +13,9 @@ CalendarDay = Annotated[date, Field(ge=date(2000, 1, 1), le=date(2100, 1, 1))]
 
 
 class SessionFilters(PageParams):
-    """Both days are in Manila time and included."""
+    """Both days are in Manila time and included. A filter only narrows what the user may see."""
 
+    member_user_id: UUID | None = None
     from_date: CalendarDay | None = None
     to_date: CalendarDay | None = None
     status: SessionStatus | None = None
