@@ -1,4 +1,4 @@
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Response, status
 
 from app.core.error_schemas import ErrorResponse
 
@@ -20,9 +20,11 @@ router = APIRouter(
     responses={409: {"model": ErrorResponse, "description": "The phone is someone else's"}},
 )
 async def subscribe(
-    data: PushSubscriptionCreate, service: PushSubscriptionServiceDep
+    data: PushSubscriptionCreate, service: PushSubscriptionServiceDep, response: Response
 ) -> PushSubscriptionRead:
-    return await service.subscribe(data)
+    subscription = await service.subscribe(data)
+    response.headers["Location"] = "/api/v1/push-subscriptions"
+    return subscription
 
 
 # In the body: the endpoint is a secret address, and a path or query string ends up in logs

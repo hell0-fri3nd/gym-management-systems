@@ -1,6 +1,6 @@
 from typing import Any
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Response, status
 
 from app.coaching.coaching_sessions import SessionRead
 from app.core.error_schemas import ErrorResponse
@@ -22,5 +22,9 @@ router = APIRouter(prefix="/coaching-sessions", tags=["coaching-sessions"])
     summary="Reserve a coaching session",
     responses={401: ERROR, 403: ERROR, 404: ERROR, 409: ERROR},
 )
-async def reserve_session(body: SessionCreate, service: ReservationServiceDep) -> SessionRead:
-    return await service.reserve(body)
+async def reserve_session(
+    body: SessionCreate, service: ReservationServiceDep, response: Response
+) -> SessionRead:
+    read = await service.reserve(body)
+    response.headers["Location"] = "/api/v1/coaching-sessions"
+    return read
