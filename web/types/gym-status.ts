@@ -17,7 +17,7 @@ export const gymStatusSchema = z.object({
   closing_time: z.iso.time().nullable(),
   busyness: gymBusynessSchema.nullable(),
   peak_hours: z.array(weekdayPeakSchema),
-  today: z.array(hourLevelSchema),
+  last_24_hours: z.array(hourLevelSchema),
 });
 
 export type GymBusyness = z.infer<typeof gymBusynessSchema>;

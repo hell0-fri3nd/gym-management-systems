@@ -14,7 +14,7 @@ class Busyness(StrEnum):
 class HourRead(BaseModel):
     hour: Annotated[int, Field(description="0 to 23, the start of the hour at the gym")]
     level: Annotated[
-        int, Field(description="0 to 10 against the busiest hour of the weekday, never a count")
+        int, Field(description="0 to 10 against the usual busiest hour, never a count")
     ]
 
 
@@ -33,7 +33,7 @@ class GymStatusRead(BaseModel):
     closing_time: time | None
     busyness: Annotated[Busyness | None, Field(description="None while the gym is closed")]
     peak_hours: list[PeakHoursRead]
-    today: Annotated[
+    last_24_hours: Annotated[
         list[HourRead],
-        Field(description="Today, the open hours and any other with someone in. Level 0 is nobody"),
+        Field(description="Oldest first, the current hour last. Level 0 is nobody"),
     ]

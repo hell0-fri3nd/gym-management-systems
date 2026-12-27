@@ -90,7 +90,7 @@ export const gymStatusSchema = z.strictObject({
       hours: z.array(hourLevelSchema),
     }),
   ),
-  today: z.array(hourLevelSchema),
+  last_24_hours: z.array(hourLevelSchema).length(24),
 });
 
 export type Visit = z.infer<typeof visitSchema>;

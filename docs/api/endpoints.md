@@ -115,7 +115,7 @@ This was one pass of the main path, not a test suite: `api/` has no tests yet.
 | `GET` | `/public/visits/current` | Read this phone's visit | Public, with the visit code | Yes |
 | `GET` | `/public/visits/current/events` | Watch this phone's visit for changes (SSE) | Public, with the visit code | Yes |
 | `POST` | `/public/visits/current/check-out` | Check out, or ask to leave as a guest | Public, with the visit code | Yes |
-| `GET` | `/public/gym-status` | Read whether the gym is open, how busy it is and its peak hours | Public | Yes |
+| `GET` | `/public/gym-status` | Read whether the gym is open, how busy it is, the last 24 hours and its peak hours | Public | Yes |
 | `GET` | `/opening-hours` | Read the weekly hours and holidays | Signed in | No |
 | `PUT` | `/opening-hours` | Replace the weekly hours and holidays | Admin | No |
 

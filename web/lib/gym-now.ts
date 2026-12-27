@@ -1,9 +1,9 @@
 import { formatClock } from '@/lib/gym-hours';
-import type { GymBusyness, GymStatus, WeekdayPeak } from '@/types/gym-status';
+import type { GymBusyness, GymStatus } from '@/types/gym-status';
 
 export type GymNowCopy = { title: string; hours: string };
 
-export type GymNowBar = { hour: number; level: number; isToday: boolean };
+export type GymNowBar = { hour: number; level: number; isNow: boolean };
 
 export const GYM_NOW_MAX_LEVEL = 10;
 
@@ -41,22 +41,9 @@ export const describeGymNow = (status: GymStatus | null, time: string | null): G
   };
 };
 
-const findBarHours = ({ today, peak_hours: peakHours }: GymStatus) => {
-  if (today.length > 0) return today;
-
-  const openDay = peakHours.find(({ hours }) => hours.length > 0);
-
-  return openDay ? openDay.hours.map(({ hour }) => ({ hour, level: 0 })) : [];
-};
-
-export const createGymNowBars = (status: GymStatus | null, usual: WeekdayPeak | null): GymNowBar[] => {
-  if (!status) return [];
-
-  const usualLevels = new Map(usual?.hours.map(({ hour, level }) => [hour, level]));
-
-  return findBarHours(status).map(({ hour, level }) => ({
+export const createGymNowBars = (status: GymStatus | null): GymNowBar[] =>
+  (status?.last_24_hours ?? []).map(({ hour, level }, index, hours) => ({
     hour,
-    level: Math.max(level > 0 ? level : (usualLevels.get(hour) ?? 0), LOWEST_BAR),
-    isToday: level > 0,
+    level: Math.max(level, LOWEST_BAR),
+    isNow: index === hours.length - 1,
   }));
-};

@@ -58,7 +58,7 @@ const gymStatusSchema = z.strictObject({
       }),
     )
     .length(7),
-  today: z.array(hourLevelSchema),
+  last_24_hours: z.array(hourLevelSchema).length(24),
 });
 
 const coachSessionSchema = z.strictObject({

@@ -10,6 +10,8 @@ from ..schemas import Busyness, HourRead, PeakHoursRead
 
 WEEKS = 4
 HIGHEST_LEVEL = 10
+# From the start of the current hour back: 24 hours with it
+LAST_DAY = timedelta(hours=23)
 
 type HourlyAverages = Mapping[tuple[int, int], float]
 """How many people are usually there, by weekday (1 to 7) and hour. Never leaves this package."""
@@ -59,26 +61,24 @@ def describe_weekday(
     )
 
 
-def describe_today(
-    visits: Iterable[Visit], hours: DayHours | None, averages: HourlyAverages, now: datetime
+def describe_last_day(
+    visits: Iterable[Visit], averages: HourlyAverages, now: datetime
 ) -> list[HourRead]:
-    """Return how busy each hour of today was, on the scale of this weekday's usual hours.
+    """Return how busy each of the last 24 hours was, the current one last.
 
-    The open hours, and any before or after them when someone was in.
+    The scale is the usual busiest of the same hours.
     """
-    counts: Counter[int] = Counter()
+    counts: Counter[datetime] = Counter()
     for visit in visits:
         if visit.checked_in_at is None or not visit.is_counted:
             continue
         end = now if visit.is_present else visit.checked_out_at or visit.checked_in_at
-        present = _hours_between(visit.checked_in_at, end)
-        counts.update(hour.hour for hour in present if hour.date() == now.date())
-    seen = [*_open_hours(hours), *counts]
-    shown = range(min(seen), max(seen) + 1) if seen else range(0)
-    usual = max((averages.get((now.isoweekday(), hour), 0.0) for hour in shown), default=0)
-    busiest = usual or max(counts.values(), default=0)
+        counts.update(_hours_between(visit.checked_in_at, end))
+    shown = list(_hours_between(now - LAST_DAY, now))
+    usual = max(averages.get((hour.isoweekday(), hour.hour), 0.0) for hour in shown)
+    busiest = usual or max(counts[hour] for hour in shown)
     return [
-        HourRead(hour=hour, level=_level_of(counts[hour], busiest) if counts[hour] else 0)
+        HourRead(hour=hour.hour, level=_level_of(counts[hour], busiest) if counts[hour] else 0)
         for hour in shown
     ]
 

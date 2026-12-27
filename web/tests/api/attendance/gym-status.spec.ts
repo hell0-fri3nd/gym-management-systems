@@ -52,12 +52,6 @@ test('the status follows the opening hours, and a holiday wins over its weekday'
   expect(status.opening_time).toBe(hoursToday?.opening_time ?? null);
   expect(status.closing_time).toBe(hoursToday?.closing_time ?? null);
 
-  const openToday = toHours(hoursToday?.opening_time ?? null, hoursToday?.closing_time ?? null);
-  const outside = status.today.filter(({ hour }) => !openToday.includes(hour));
-
-  expect(status.today.map(({ hour }) => hour)).toEqual(expect.arrayContaining(openToday));
-  expect(outside.length === 0 || outside.some(({ level }) => level > 0)).toBe(true);
-
   status.peak_hours.forEach((day) => {
     const usual = week.find((hours) => hours.weekday === day.weekday);
     const expected = toHours(usual?.opening_time ?? null, usual?.closing_time ?? null);
@@ -66,14 +60,16 @@ test('the status follows the opening hours, and a holiday wins over its weekday'
   });
 });
 
-test('an hour with someone in today is above 0, and never says how many', async () => {
+test('the last of the 24 hours is this one, above 0 with someone in', async () => {
   const member = await registerMember('Today Bar');
-  const hour = new Date(Date.now() + 8 * 3_600_000).getUTCHours();
 
   await sendFormAtGym(toGuest(member));
   await findOnlyVisitOf(member.email);
 
-  const level = (await readStatus()).today.find((item) => item.hour === hour)?.level ?? 0;
-  expect(level).toBeGreaterThan(0);
+  const hour = new Date(Date.now() + 8 * 3_600_000).getUTCHours();
+  const { last_24_hours: hours } = await readStatus();
+
+  expect(hours.map((item) => item.hour)).toEqual(Array.from({ length: 24 }, (_, index) => (hour + 1 + index) % 24));
+  expect(hours.at(-1)?.level).toBeGreaterThan(0);
   await undoOpenVisits();
 });

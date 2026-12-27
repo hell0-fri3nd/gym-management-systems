@@ -38,15 +38,15 @@ const CustomGymNowPanel = ({ status, peak, className }: CustomGymNowPanelProps) 
   const clock = useSyncExternalStore(subscribeToClock, getClock, getServerClock);
   const { title, hours } = describeGymNow(status, clock);
   const busiestHour = peak?.busiest_hour ?? null;
-  const bars = createGymNowBars(status, peak);
-  const hasToday = bars.some(({ isToday }) => isToday);
-  const emptyLegend = busiestHour === null ? 'No check-ins yet today' : 'Usual for today';
-  const legend = hasToday ? 'Checked in today' : emptyLegend;
+  const bars = createGymNowBars(status);
+  const hasCheckIns = status?.last_24_hours.some(({ level }) => level > 0) ?? false;
+  const legend = hasCheckIns ? 'This hour' : 'No check-ins in the last 24 hours';
+  const chartNote = hasCheckIns ? 'The last bar is this hour' : legend;
   const summary = busiestHour === null ? '' : `It is usually busiest at ${formatHour(busiestHour)} today.`;
   const points = bars.map((bar) => ({
     label: formatHour(bar.hour),
     value: bar.level,
-    isHighlighted: bar.isToday,
+    isHighlighted: bar.isNow,
   }));
 
   return (
@@ -70,20 +70,20 @@ const CustomGymNowPanel = ({ status, peak, className }: CustomGymNowPanelProps) 
           <div className="col-span-full row-start-3 mt-4 flex min-w-0 flex-col gap-3 md:col-span-1 md:col-start-2 md:row-span-4 md:row-start-1 md:mt-0 lg:col-start-1 lg:row-span-1 lg:row-start-4 lg:mt-8">
             <CustomBarChart
               points={points}
-              summary={`How busy the gym is, by hour. ${legend}. ${summary}`}
+              summary={`How busy the gym was in the last 24 hours, by hour. ${chartNote}. ${summary}`}
               maxValue={GYM_NOW_MAX_LEVEL}
               className="h-14 md:h-42 lg:h-33"
             />
             <div aria-hidden="true" className="hidden text-xs text-muted-foreground md:flex">
               {bars.map(({ hour }, index) => (
-                <span key={hour} className="w-0 flex-1 whitespace-nowrap">
-                  {index % AXIS_STEP === 0 && formatHour(hour)}
+                <span key={hour} className="flex w-0 flex-1 justify-center whitespace-nowrap">
+                  {(bars.length - 1 - index) % AXIS_STEP === 0 && formatHour(hour)}
                 </span>
               ))}
             </div>
           </div>
           <p className="col-start-2 row-start-2 flex items-center gap-2 text-xs text-muted-foreground md:col-start-1 md:row-start-4 lg:row-start-5 lg:self-end">
-            <span aria-hidden="true" className={cn('size-2 rounded-xs', hasToday ? 'bg-chart-1' : 'bg-chart-2')} />
+            <span aria-hidden="true" className={cn('size-2 rounded-xs', hasCheckIns ? 'bg-chart-1' : 'bg-chart-2')} />
             {legend}
           </p>
         </>
