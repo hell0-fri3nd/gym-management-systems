@@ -2,3 +2,5 @@
 .env*
 !.env.example
 /docs/superpowers
+/web/test-results
+/web/playwright

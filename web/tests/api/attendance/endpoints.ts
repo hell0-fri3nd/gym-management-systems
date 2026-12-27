@@ -1,0 +1,25 @@
+import type { Endpoint } from '../support/endpoint';
+
+export const ATTENDANCE_ENDPOINTS: readonly Endpoint[] = [
+  { method: 'GET', path: '/visits', refusedRoles: ['coach'] },
+  { method: 'POST', path: '/visits', data: {}, refusedRoles: ['coach', 'member'] },
+  { method: 'GET', path: '/visits/current', refusedRoles: ['admin', 'staff', 'coach'] },
+  { method: 'POST', path: '/visits/current', refusedRoles: ['admin', 'staff', 'coach'] },
+  { method: 'POST', path: '/visits/current/cancel', refusedRoles: ['admin', 'staff', 'coach'] },
+  { method: 'POST', path: '/visits/current/check-out', refusedRoles: ['admin', 'staff', 'coach'] },
+  { method: 'GET', path: '/visits/current/events', refusedRoles: ['admin', 'staff', 'coach'] },
+  { method: 'GET', path: '/visits/events', refusedRoles: ['coach', 'member'] },
+  { method: 'GET', path: '/visits/summary', refusedRoles: ['admin', 'staff', 'coach'] },
+  { method: 'POST', path: '/visits/{visit_id}/check-in', data: {}, refusedRoles: ['coach', 'member'] },
+  { method: 'POST', path: '/visits/{visit_id}/check-out', refusedRoles: ['coach', 'member'] },
+  { method: 'POST', path: '/visits/{visit_id}/undo', refusedRoles: ['coach', 'member'] },
+  { method: 'POST', path: '/public/visits', isPublic: true },
+  { method: 'GET', path: '/public/visits/current', isPublic: true },
+  { method: 'GET', path: '/public/visits/current/events', isPublic: true },
+  { method: 'POST', path: '/public/visits/current/check-out', isPublic: true },
+  { method: 'GET', path: '/gym-qr', isPublic: true },
+  { method: 'POST', path: '/gym-qr/displays', refusedRoles: ['coach', 'member'] },
+  { method: 'GET', path: '/public/gym-status', isPublic: true },
+  { method: 'GET', path: '/opening-hours' },
+  { method: 'PUT', path: '/opening-hours', data: {}, refusedRoles: ['staff', 'coach', 'member'] },
+];
