@@ -2,6 +2,16 @@ from typing import Annotated
 
 from fastapi import Depends
 
-from .services import ReportService
+from .services import (
+    AttendanceExportService,
+    AttendanceReportService,
+    DashboardService,
+    SalesExportService,
+    SalesReportService,
+)
 
-ReportServiceDep = Annotated[ReportService, Depends()]
+AttendanceExportServiceDep = Annotated[AttendanceExportService, Depends()]
+AttendanceReportServiceDep = Annotated[AttendanceReportService, Depends()]
+DashboardServiceDep = Annotated[DashboardService, Depends()]
+SalesExportServiceDep = Annotated[SalesExportService, Depends()]
+SalesReportServiceDep = Annotated[SalesReportService, Depends()]
