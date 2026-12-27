@@ -29,3 +29,7 @@ class MessengerConnection(AuditBase):
         Index("uq_messenger_connections_singleton", text("(true)"), unique=True),
         {"schema": "messenger"},
     )
+
+    @property
+    def is_connected(self) -> bool:
+        return self.token_reference is not None

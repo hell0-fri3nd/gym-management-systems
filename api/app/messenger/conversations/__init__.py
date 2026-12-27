@@ -1,5 +1,15 @@
-from .dependencies import MessengerConversationServiceDep
+from .dependencies import ConversationRecorderDep, MessengerConversationServiceDep
 from .router import router
-from .services import MessengerConversationService
+from .schemas import ConversationListParams, ConversationRead, ConversationStatus
+from .services import ConversationRecorder, MessengerConversationService
 
-__all__ = ["MessengerConversationService", "MessengerConversationServiceDep", "router"]
+__all__ = [
+    "ConversationListParams",
+    "ConversationRead",
+    "ConversationRecorder",
+    "ConversationRecorderDep",
+    "ConversationStatus",
+    "MessengerConversationService",
+    "MessengerConversationServiceDep",
+    "router",
+]
