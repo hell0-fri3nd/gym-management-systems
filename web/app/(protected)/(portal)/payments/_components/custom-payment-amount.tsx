@@ -8,7 +8,7 @@ type CustomPaymentAmountProps = {
 const CustomPaymentAmount = ({ payment }: CustomPaymentAmountProps) => {
   const amount = formatPeso(payment.amount);
 
-  if (!payment.cancellation) return <span className="tabular-nums">{amount}</span>;
+  if (!payment.cancelled_at) return <span className="tabular-nums">{amount}</span>;
 
   return <s className="text-muted-foreground tabular-nums">{amount}</s>;
 };

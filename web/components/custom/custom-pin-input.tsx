@@ -9,6 +9,7 @@ type CustomPinInputProps = {
   name: string;
   value: string;
   onValueChange: (value: string) => void;
+  onComplete?: () => void;
   id?: string;
   'aria-invalid'?: boolean;
   'aria-describedby'?: string;

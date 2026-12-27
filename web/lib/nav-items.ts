@@ -5,7 +5,6 @@ import {
   CalendarCheck,
   CalendarDays,
   ChartColumn,
-  ClipboardCheck,
   ClipboardList,
   ContactRound,
   Dumbbell,
@@ -14,9 +13,6 @@ import {
   IdCard,
   LayoutDashboard,
   MessageCircle,
-  QrCode,
-  ScanQrCode,
-  Smartphone,
   Store,
   Tag,
   UserRoundCheck,
@@ -26,7 +22,7 @@ import {
 } from 'lucide-react';
 
 import { hasAnyRole, type ProtectedRoute, ROUTE_ROLES } from '@/lib/access';
-import { getDashboardView, type Role, ROLES } from '@/lib/navigation';
+import { getDashboardView, type Role } from '@/lib/navigation';
 
 export type NavItem = {
   label: string;
@@ -39,6 +35,7 @@ export type NavItem = {
 
 type NavGroup = {
   label: string;
+  isLabelHidden?: boolean;
   items: NavItem[];
 };
 
@@ -48,14 +45,6 @@ const createItem = (label: string, path: ProtectedRoute, icon: LucideIcon, isRea
   icon,
   isReady,
   roles: ROUTE_ROLES[path],
-});
-
-const createPublicItem = (label: string, path: string, icon: LucideIcon): NavItem => ({
-  label,
-  path,
-  icon,
-  isReady: true,
-  roles: ROLES,
 });
 
 const createDashboardItem = (label: string, view: Role, icon: LucideIcon): NavItem => ({
@@ -70,6 +59,7 @@ const createDashboardItem = (label: string, view: Role, icon: LucideIcon): NavIt
 const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Dashboards',
+    isLabelHidden: true,
     items: [
       createDashboardItem('Admin dashboard', 'admin', LayoutDashboard),
       createDashboardItem('Staff dashboard', 'staff', Store),
@@ -84,8 +74,7 @@ const NAV_GROUPS: NavGroup[] = [
       createItem('Members', '/members', UsersRound),
       createItem('Register member', '/members/new', UserRoundPlus),
       createItem('Payments', '/payments', Banknote),
-      createItem('End shift', '/payments/end-shift', ClipboardCheck),
-      createItem('Attendance', '/attendance', CalendarCheck, false),
+      createItem('Attendance', '/attendance', CalendarCheck),
     ],
   },
   {
@@ -100,12 +89,11 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Coach',
-    items: [createItem('Schedule', '/schedule', CalendarDays), createItem('Clients', '/clients', ContactRound, false)],
+    items: [createItem('Schedule', '/schedule', CalendarDays), createItem('Clients', '/clients', ContactRound)],
   },
   {
     label: 'Member',
     items: [
-      createItem('Scan to check in', '/scan', ScanQrCode),
       createItem('My attendance', '/visits', History),
       createItem('Coaching', '/coaching', Dumbbell),
     ],
@@ -114,13 +102,9 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Tools',
     items: [createItem('Calculators', '/calculators', Calculator)],
   },
-  {
-    label: 'Public',
-    items: [createPublicItem('QR screen', '/qr', QrCode), createPublicItem('Attendance by phone', '/attend', Smartphone)],
-  },
 ];
 
-const MAX_TABS = 4;
+const MAX_TABS = 5;
 
 const TAB_ITEMS: NavItem[] = [
   createItem('Home', '/dashboard', House),
@@ -128,20 +112,26 @@ const TAB_ITEMS: NavItem[] = [
   createItem('Members', '/members', UsersRound),
   createItem('Payments', '/payments', Banknote),
   createItem('Schedule', '/schedule', CalendarDays),
-  createItem('Scan', '/scan', ScanQrCode),
   createItem('Attendance', '/visits', History),
   createItem('Coaching', '/coaching', Dumbbell),
+  createItem('Clients', '/clients', ContactRound),
   createItem('Calculators', '/calculators', Calculator),
 ];
+
+const nameOnlyDashboard = (items: NavItem[]): NavItem[] =>
+  items.length === 1 ? items.map((item) => (item.view ? { ...item, label: 'Dashboard' } : item)) : items;
 
 export const getNavGroups = (roles: readonly Role[]): NavGroup[] =>
   NAV_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter((item) => hasAnyRole(roles, item.roles)),
+    items: nameOnlyDashboard(group.items.filter((item) => hasAnyRole(roles, item.roles))),
   })).filter(({ items }) => items.length > 0);
 
+export const hasMenuTab = (roles: readonly Role[]): boolean =>
+  getNavGroups(roles).flatMap(({ items }) => items).length > MAX_TABS;
+
 export const getTabItems = (roles: readonly Role[]): NavItem[] =>
-  TAB_ITEMS.filter((item) => hasAnyRole(roles, item.roles)).slice(0, MAX_TABS);
+  TAB_ITEMS.filter((item) => hasAnyRole(roles, item.roles)).slice(0, hasMenuTab(roles) ? MAX_TABS - 1 : MAX_TABS);
 
 const isWithin = (pathname: string, path: string) => pathname === path || pathname.startsWith(`${path}/`);
 

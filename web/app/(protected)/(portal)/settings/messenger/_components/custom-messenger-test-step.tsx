@@ -1,45 +1,49 @@
+import CustomFormMessage from '@/components/custom/custom-form-message';
 import { Button } from '@/components/ui/button';
-import type { MessengerSettings, MessengerTestRule } from '@/types/messenger';
+import type { ActionFailure } from '@/types/action';
 
 import CustomMessengerPanel from './custom-messenger-panel';
 import CustomMessengerTester from './custom-messenger-tester';
 
 type CustomMessengerTestStepProps = {
-  settings: MessengerSettings;
-  rules: MessengerTestRule[];
+  firstMessage: string;
+  failure: ActionFailure | null;
+  isPending: boolean;
   isEditing: boolean;
-  onTest: () => void;
   onBack: () => void;
-  onFinish: (shouldTurnOn: boolean) => void;
+  onFinishLater: () => void;
+  onTurnOn: () => void;
 };
 
 const CustomMessengerTestStep = ({
-  settings,
-  rules,
+  firstMessage,
+  failure,
+  isPending,
   isEditing,
-  onTest,
   onBack,
-  onFinish,
+  onFinishLater,
+  onTurnOn,
 }: CustomMessengerTestStepProps) => (
   <CustomMessengerPanel
     title={isEditing ? 'Test the bot' : 'Try it before you turn it on'}
-    description="Ask what a customer would ask. Nothing here is sent to Facebook."
+    description="Pick what a customer would ask about. Nothing here is sent to Facebook."
     backLabel={isEditing ? 'Back to overview' : 'Back'}
     onBack={onBack}
     actions={
       !isEditing && (
         <>
-          <Button type="button" variant="ghost" onClick={() => onFinish(false)}>
+          <Button type="button" variant="ghost" disabled={isPending} onClick={onFinishLater}>
             Finish later
           </Button>
-          <Button type="button" onClick={() => onFinish(true)}>
-            Turn on the bot
+          <Button type="button" disabled={isPending} onClick={onTurnOn}>
+            {isPending ? 'Saving…' : 'Turn on the bot'}
           </Button>
         </>
       )
     }
   >
-    <CustomMessengerTester settings={settings} rules={rules} onTest={onTest} />
+    <CustomMessengerTester firstMessage={firstMessage} />
+    {failure && <CustomFormMessage message={failure.error} />}
   </CustomMessengerPanel>
 );
 

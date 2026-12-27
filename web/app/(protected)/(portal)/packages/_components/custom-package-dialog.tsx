@@ -1,7 +1,9 @@
 'use client';
 
 import { type ReactNode, useState } from 'react';
+import { toast } from 'sonner';
 
+import { createPackage, updatePackage } from '@/actions/package';
 import {
   Dialog,
   DialogContent,
@@ -10,23 +12,31 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import type { Package, PackageForm } from '@/types/package';
+import type { ActionFailure } from '@/types/action';
+import { type Package, type PackageFormInput, packageFormSchema } from '@/types/package';
 
+import { describeSaved } from '../_lib/package-format';
 import CustomPackageForm from './custom-package-form';
 
 type CustomPackageDialogProps = {
   trigger: ReactNode;
   item?: Package;
   packages: Package[];
-  onSave: (values: PackageForm) => void;
 };
 
-const CustomPackageDialog = ({ trigger, item, packages, onSave }: CustomPackageDialogProps) => {
+const CustomPackageDialog = ({ trigger, item, packages }: CustomPackageDialogProps) => {
   const [isOpen, setIsOpen] = useState(false);
 
-  const handleSave = (values: PackageForm) => {
+  const handleSave = async (values: PackageFormInput): Promise<ActionFailure | null> => {
+    const failure = await (item ? updatePackage(item.id, values) : createPackage(values));
+
+    if (failure) return failure;
+
+    const { title, description } = describeSaved(packageFormSchema.parse(values), item !== undefined);
+
     setIsOpen(false);
-    onSave(values);
+    toast.success(title, { description });
+    return null;
   };
 
   return (
@@ -38,7 +48,9 @@ const CustomPackageDialog = ({ trigger, item, packages, onSave }: CustomPackageD
             {item ? `Edit ${item.name}` : 'Add a package'}
           </DialogTitle>
           <DialogDescription className="sr-only">
-            {item ? 'Change the name, length, price or sale status.' : 'Set the name, length, price and sale status.'}
+            {item
+              ? 'Change the name, length, price or sale status.'
+              : 'Set the name, kind, length, price and sale status.'}
           </DialogDescription>
         </DialogHeader>
         <CustomPackageForm

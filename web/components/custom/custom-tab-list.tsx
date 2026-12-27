@@ -7,7 +7,7 @@ import { Menu } from 'lucide-react';
 
 import CustomMobileMenu from '@/components/custom/custom-mobile-menu';
 import { Sheet, SheetTrigger } from '@/components/ui/sheet';
-import { findActiveTab, getTabItems } from '@/lib/nav-items';
+import { findActiveTab, getTabItems, hasMenuTab } from '@/lib/nav-items';
 import type { Role } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 
@@ -42,15 +42,17 @@ const CustomTabList = ({ roles }: CustomTabListProps) => {
           </li>
         );
       })}
-      <li className="min-w-0 flex-1">
-        <Sheet open={isMenuOpen} onOpenChange={setIsMenuOpen}>
-          <SheetTrigger className={getTabClass(!activeTab)}>
-            <Menu aria-hidden="true" className="size-6" />
-            Menu
-          </SheetTrigger>
-          <CustomMobileMenu roles={roles} onNavigate={() => setIsMenuOpen(false)} />
-        </Sheet>
-      </li>
+      {hasMenuTab(roles) && (
+        <li className="min-w-0 flex-1">
+          <Sheet open={isMenuOpen} onOpenChange={setIsMenuOpen}>
+            <SheetTrigger className={getTabClass(!activeTab)}>
+              <Menu aria-hidden="true" className="size-6" />
+              Menu
+            </SheetTrigger>
+            <CustomMobileMenu roles={roles} onNavigate={() => setIsMenuOpen(false)} />
+          </Sheet>
+        </li>
+      )}
     </ul>
   );
 };

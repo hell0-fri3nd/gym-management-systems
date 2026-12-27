@@ -4,19 +4,20 @@ import { useState } from 'react';
 
 import CustomDayPicker from '@/components/custom/custom-day-picker';
 import { formatDay } from '@/lib/coaching-dates';
+import type { TimeSlot } from '@/lib/coaching-slots';
 
 import type { ScheduleDay } from '../_lib/week';
-import type { SessionActions } from './custom-session-dialog';
 import CustomSlot from './custom-slot';
 
-type CustomDayListProps = SessionActions & {
+type CustomDayListProps = {
   days: ScheduleDay[];
+  today: string;
+  now: string;
+  onAdd: (slot: TimeSlot) => void;
 };
 
-const TUESDAY_POSITION = 1;
-
-const CustomDayList = ({ days, onSettle, onCancel }: CustomDayListProps) => {
-  const [position, setPosition] = useState(TUESDAY_POSITION);
+const CustomDayList = ({ days, today, now, onAdd }: CustomDayListProps) => {
+  const [position, setPosition] = useState(() => Math.max(0, days.findIndex(({ date }) => date === today)));
   const day = days[position];
 
   if (!day) return null;
@@ -34,8 +35,8 @@ const CustomDayList = ({ days, onSettle, onCancel }: CustomDayListProps) => {
       )}
       <ul className="flex flex-col gap-2">
         {day.entries.map((entry) => (
-          <li key={entry.slot.start_time}>
-            <CustomSlot entry={entry} layout="row" onSettle={onSettle} onCancel={onCancel} />
+          <li key={entry.slot.starts_at}>
+            <CustomSlot entry={entry} layout="row" now={now} onAdd={onAdd} />
           </li>
         ))}
       </ul>

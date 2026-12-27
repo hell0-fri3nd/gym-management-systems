@@ -10,17 +10,18 @@ import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { formatWeekRange, getWeekStart, toDateString, toLocalDate } from '@/lib/coaching-dates';
-import { addDays, SAMPLE_TODAY } from '@/lib/format';
+import { addDays } from '@/lib/format';
 
 type CustomWeekPickerProps = {
   weekStart: string;
+  today: string;
 };
 
 const getWeekHref = (week: string) => `/schedule?week=${week}`;
 
 const createWeekLink = (label: string, href: string, icon: LucideIcon) => ({ label, href, icon });
 
-const CustomWeekPicker = ({ weekStart }: CustomWeekPickerProps) => {
+const CustomWeekPicker = ({ weekStart, today }: CustomWeekPickerProps) => {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const previous = createWeekLink('Previous week', getWeekHref(addDays(weekStart, -7)), ChevronLeft);
@@ -59,7 +60,7 @@ const CustomWeekPicker = ({ weekStart }: CustomWeekPickerProps) => {
           <Calendar
             mode="range"
             weekStartsOn={1}
-            today={toLocalDate(SAMPLE_TODAY)}
+            today={toLocalDate(today)}
             defaultMonth={toLocalDate(weekStart)}
             selected={{ from: toLocalDate(weekStart), to: toLocalDate(addDays(weekStart, 6)) }}
             onSelect={(_range, day) => handleSelect(day)}

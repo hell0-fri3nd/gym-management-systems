@@ -1,7 +1,8 @@
 import { Button } from '@/components/ui/button';
+import { formatGymTime } from '@/lib/clock';
 import type { Payment } from '@/types/payment';
 
-import { formatTime, METHOD_LABELS } from '../_lib/payment-format';
+import { getPersonName, METHOD_LABELS } from '../_lib/payment-format';
 import CustomPaymentAmount from './custom-payment-amount';
 import CustomPaymentItem from './custom-payment-item';
 
@@ -11,11 +12,11 @@ type CustomPaymentCardsProps = {
 };
 
 const getRows = (payment: Payment) => [
-  { label: 'Time', value: <span className="font-semibold tabular-nums">{formatTime(payment.paid_at)}</span> },
-  { label: 'Member', value: <span className="font-medium">{payment.payer_name}</span> },
+  { label: 'Time', value: <span className="font-semibold tabular-nums">{formatGymTime(payment.created_at)}</span> },
+  { label: 'Member', value: <span className="font-medium">{getPersonName(payment)}</span> },
   { label: 'Item', value: <CustomPaymentItem payment={payment} /> },
   { label: 'Method', value: METHOD_LABELS[payment.method] },
-  { label: 'Received by', value: payment.received_by },
+  { label: 'Received by', value: payment.received_by_name ?? '—' },
   { label: 'Amount', value: <CustomPaymentAmount payment={payment} /> },
 ];
 
@@ -31,10 +32,10 @@ const CustomPaymentCards = ({ payments, onCancel }: CustomPaymentCardsProps) => 
             </div>
           ))}
         </dl>
-        {!payment.cancellation && (
+        {!payment.cancelled_at && (
           <Button
             variant="secondary"
-            aria-label={`Cancel payment from ${payment.payer_name}`}
+            aria-label={`Cancel payment from ${getPersonName(payment)}`}
             onClick={() => onCancel(payment)}
           >
             Cancel

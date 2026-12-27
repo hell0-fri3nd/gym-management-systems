@@ -1,14 +1,20 @@
 import CustomStatusBadge from '@/components/custom/custom-status-badge';
-import { formatDate, formatPhone, getInitials } from '@/lib/format';
-import { getMembershipLabel, type Member } from '@/types/member';
+import { formatPhone, getInitials } from '@/lib/format';
+
+import { formatFullDate } from '../../../_lib/format-date';
+import { getMembershipStatus } from '../../../_lib/membership-status';
+import type { RenewalMember } from '../_lib/renewal-member';
 
 type CustomRenewMemberProps = {
-  member: Member;
+  member: RenewalMember;
+  today: string;
 };
 
-const CustomRenewMember = ({ member }: CustomRenewMemberProps) => {
-  const endDate = formatDate(member.ends_on, { month: 'long', day: 'numeric' });
-  const connector = member.status === 'active' ? 'until' : 'on';
+const CustomRenewMember = ({ member, today }: CustomRenewMemberProps) => {
+  const { membership } = member;
+  const status = getMembershipStatus(membership, today);
+  const connector = membership?.status === 'active' ? 'until' : 'on';
+  const facts = [member.account_number, membership?.package_name, formatPhone(member.contact_number)];
 
   return (
     <div className="flex items-center gap-4 rounded-xl bg-muted p-4">
@@ -16,16 +22,14 @@ const CustomRenewMember = ({ member }: CustomRenewMemberProps) => {
         aria-hidden="true"
         className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-foreground/5 text-lg font-semibold"
       >
-        {getInitials(member.full_name)}
+        {getInitials(member.name)}
       </div>
       <div className="flex min-w-0 flex-col gap-1">
-        <p className="font-semibold wrap-break-word">{member.full_name}</p>
-        <p className="text-sm text-muted-foreground">
-          {member.account_number}, {member.package_name}, {formatPhone(member.contact_number)}
-        </p>
+        <p className="font-semibold wrap-break-word">{member.name}</p>
+        <p className="text-sm text-muted-foreground">{facts.filter(Boolean).join(', ')}</p>
         <CustomStatusBadge
-          tone={member.status}
-          label={`${getMembershipLabel(member.days_left)}, ${connector} ${endDate}`}
+          tone={status.tone}
+          label={membership ? `${status.label}, ${connector} ${formatFullDate(membership.ends_on)}` : status.label}
           appearance="plain"
           className="shrink justify-start font-medium"
         />

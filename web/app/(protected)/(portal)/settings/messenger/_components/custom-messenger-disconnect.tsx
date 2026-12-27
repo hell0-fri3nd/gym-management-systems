@@ -15,40 +15,55 @@ import {
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
-import { requiredTextSchema } from '@/lib/validation';
+import type { ActionFailure } from '@/types/action';
+import { messengerDisconnectFormSchema } from '@/types/messenger';
 
 type CustomMessengerDisconnectProps = {
   pageName: string;
-  onDisconnect: () => void;
+  failure: ActionFailure | null;
+  isPending: boolean;
+  onDisconnect: (password: string) => void;
+  onClearFailure: () => void;
 };
 
-const passwordSchema = requiredTextSchema('Enter your password.');
-
-const CustomMessengerDisconnect = ({ pageName, onDisconnect }: CustomMessengerDisconnectProps) => {
+const CustomMessengerDisconnect = ({
+  pageName,
+  failure,
+  isPending,
+  onDisconnect,
+  onClearFailure,
+}: CustomMessengerDisconnectProps) => {
   const [isOpen, setIsOpen] = useState(false);
-  const [error, setError] = useState<string>();
+  const [formError, setFormError] = useState<string>();
+  const error = formError ?? failure?.fieldErrors?.password ?? failure?.error;
+
+  const clearErrors = () => {
+    setFormError(undefined);
+    onClearFailure();
+  };
 
   const handleOpenChange = (next: boolean) => {
-    setError(undefined);
+    if (isPending) return;
+
+    clearErrors();
     setIsOpen(next);
   };
 
   const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const password = passwordSchema.safeParse(new FormData(event.currentTarget).get('password'));
+    const input = messengerDisconnectFormSchema.safeParse(Object.fromEntries(new FormData(event.currentTarget)));
 
-    if (!password.success) {
-      setError(password.error.issues[0]?.message);
+    if (!input.success) {
+      setFormError(input.error.issues[0]?.message);
       return;
     }
 
-    setIsOpen(false);
-    onDisconnect();
+    onDisconnect(input.data.password);
   };
 
   return (
     <div className="flex flex-col items-start gap-2 border-t pt-6 md:flex-row md:items-center md:justify-between">
-      <p className="text-sm text-muted-foreground">Disconnecting stops the bot right away.</p>
+      <p className="text-sm text-muted-foreground">Disconnecting turns off the bot right away.</p>
       <AlertDialog open={isOpen} onOpenChange={handleOpenChange}>
         <AlertDialogTrigger asChild>
           <Button variant="ghost" className="text-destructive hover:text-destructive">
@@ -58,7 +73,7 @@ const CustomMessengerDisconnect = ({ pageName, onDisconnect }: CustomMessengerDi
         <AlertDialogContent className="max-w-[calc(100%-2rem)]! grid-cols-1 gap-4 p-6 sm:max-w-md!">
           <AlertDialogTitle className="text-lg font-semibold">Disconnect {pageName}&apos;s Page?</AlertDialogTitle>
           <AlertDialogDescription>
-            The bot stops answering right away. Conversations stay in the Facebook Page inbox. Your settings here are
+            The bot turns off right away. Conversations stay in the Facebook Page inbox. Your settings here are
             kept if you connect again.
           </AlertDialogDescription>
           <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-6">
@@ -73,7 +88,7 @@ const CustomMessengerDisconnect = ({ pageName, onDisconnect }: CustomMessengerDi
                 autoComplete="current-password"
                 aria-invalid={error ? true : undefined}
                 aria-describedby="messenger-password-message"
-                onChange={() => setError(undefined)}
+                onChange={clearErrors}
               />
               <p
                 id="messenger-password-message"
@@ -83,9 +98,9 @@ const CustomMessengerDisconnect = ({ pageName, onDisconnect }: CustomMessengerDi
               </p>
             </div>
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <AlertDialogCancel variant="secondary">Cancel</AlertDialogCancel>
-              <Button type="submit" variant="destructive">
-                Disconnect
+              <AlertDialogCancel variant="secondary" disabled={isPending}>Cancel</AlertDialogCancel>
+              <Button type="submit" variant="destructive" disabled={isPending}>
+                {isPending ? 'Disconnecting…' : 'Disconnect'}
               </Button>
             </div>
           </form>

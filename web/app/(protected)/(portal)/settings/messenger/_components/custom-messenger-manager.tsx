@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 
 import CustomStepper from '@/components/custom/custom-stepper';
-import type { MessengerPage, MessengerSettings, MessengerTestRule, MessengerWaiting } from '@/types/messenger';
+import type { MessengerConnection } from '@/types/messenger';
 
 import { useMessengerSetup } from '../_lib/use-messenger-setup';
 
@@ -14,79 +14,79 @@ import CustomMessengerOverview from './custom-messenger-overview';
 import CustomMessengerTestStep from './custom-messenger-test-step';
 
 type CustomMessengerManagerProps = {
-  page: MessengerPage;
-  initialSettings: MessengerSettings;
-  waiting: MessengerWaiting[];
-  testRules: MessengerTestRule[];
+  connection: MessengerConnection | null;
+  lastMessageLabel: string | null;
   children: ReactNode;
 };
 
 const STEPS = ['Connect Page', 'Choose answers', 'Hand over to staff', 'Test and turn on'];
 
-const CustomMessengerManager = ({
-  page,
-  initialSettings,
-  waiting,
-  testRules,
-  children,
-}: CustomMessengerManagerProps) => {
-  const setup = useMessengerSetup(initialSettings, page.name);
-  const { view, draft } = setup;
+const CustomMessengerManager = ({ connection, lastMessageLabel, children }: CustomMessengerManagerProps) => {
+  const setup = useMessengerSetup(connection?.is_connected ?? false);
+  const { view, failure, isPending } = setup;
 
-  if (view.kind === 'overview') {
+  if (connection && view.kind === 'overview') {
     return (
       <CustomMessengerOverview
-        page={page}
-        settings={setup.settings}
-        waiting={waiting}
-        isOn={setup.isOn}
-        testedOn={setup.testedOn}
+        connection={connection}
+        lastMessageLabel={lastMessageLabel}
+        failure={failure}
+        isPending={isPending}
         onToggle={setup.toggleBot}
         onEdit={setup.startEdit}
-        onDisconnect={setup.disconnect}
+        onDisconnect={(password) => setup.disconnect(connection.page_name, password)}
+        onClearFailure={setup.clearFailure}
       >
         {children}
       </CustomMessengerOverview>
     );
   }
 
+  const step = view.kind === 'overview' ? 1 : view.step;
   const isEditing = view.kind === 'edit';
-  const editProps = { isEditing, settings: draft, onChange: setup.changeDraft };
+  const stepProps = { failure, isPending, isEditing };
 
   return (
     <div className="flex w-full max-w-3xl flex-col gap-6">
       {!isEditing && (
         <div className="flex flex-col gap-3">
           <p className="text-sm text-muted-foreground tabular-nums">
-            Step {view.step} of {STEPS.length}
+            Step {step} of {STEPS.length}
           </p>
-          <CustomStepper steps={STEPS} current={view.step} />
+          <CustomStepper steps={STEPS} current={step} />
         </div>
       )}
-      {view.step === 1 && <CustomMessengerConnectStep shouldFocus={setup.hasMoved} onConnect={setup.connect} />}
-      {view.step === 2 && (
+      {step === 1 && (
+        <CustomMessengerConnectStep
+          failure={failure}
+          isPending={isPending}
+          shouldFocus={setup.hasMoved}
+          onConnect={setup.connect}
+        />
+      )}
+      {connection && step === 2 && (
         <CustomMessengerAnswersStep
-          {...editProps}
-          page={page}
-          onBack={isEditing ? setup.cancelEdit : () => setup.goToStep(1)}
-          onContinue={isEditing ? setup.saveEdit : () => setup.goToStep(3)}
+          {...stepProps}
+          connection={connection}
+          onBack={isEditing ? setup.showOverview : undefined}
+          onSave={setup.saveAnswers}
         />
       )}
-      {view.step === 3 && (
+      {connection && step === 3 && (
         <CustomMessengerHandoverStep
-          {...editProps}
-          onBack={isEditing ? setup.cancelEdit : () => setup.goToStep(2)}
-          onContinue={isEditing ? setup.saveEdit : () => setup.goToStep(4)}
+          {...stepProps}
+          connection={connection}
+          onBack={isEditing ? setup.showOverview : () => setup.goToStep(2)}
+          onSave={setup.saveHandover}
         />
       )}
-      {view.step === 4 && (
+      {connection && step === 4 && (
         <CustomMessengerTestStep
-          isEditing={isEditing}
-          settings={draft}
-          rules={testRules}
-          onTest={setup.markTested}
-          onBack={isEditing ? setup.cancelEdit : () => setup.goToStep(3)}
-          onFinish={setup.finish}
+          {...stepProps}
+          firstMessage={connection.first_message}
+          onBack={isEditing ? setup.showOverview : () => setup.goToStep(3)}
+          onFinishLater={setup.showOverview}
+          onTurnOn={setup.turnOn}
         />
       )}
     </div>

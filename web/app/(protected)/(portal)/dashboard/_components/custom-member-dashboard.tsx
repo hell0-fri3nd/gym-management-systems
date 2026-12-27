@@ -1,35 +1,54 @@
 import Link from 'next/link';
-import { Calculator, CalendarCheck, Dumbbell, History } from 'lucide-react';
+import { Calculator, CalendarPlus, History } from 'lucide-react';
 
 import CustomDetailList from '@/components/custom/custom-detail-list';
+import CustomEmptyState from '@/components/custom/custom-empty-state';
 import CustomPageHeader from '@/components/custom/custom-page-header';
 import CustomPeakHours from '@/components/custom/custom-peak-hours';
 import CustomSection from '@/components/custom/custom-section';
-import CustomStatRow from '@/components/custom/custom-stat-row';
 import { Button } from '@/components/ui/button';
-import { formatDate, formatLongDate, formatShortDate, SAMPLE_TODAY } from '@/lib/format';
-import { describeChange, formatDayLabel } from '@/lib/report-copy';
+import { formatGymTime, toGymDate } from '@/lib/clock';
+import { formatLongDate } from '@/lib/format';
+import { describeMembership, formatDayLabel } from '@/lib/report-copy';
 import type { MemberDashboard } from '@/types/dashboard';
+import type { RenewalNotice } from '@/types/notification';
+import type { Visit } from '@/types/visit';
 
+import { countMinutes } from '../_lib/coach-sessions';
+import { createHoursNow, describeGymNow, describePeak } from '../_lib/gym-hours';
+import { groupVisitsByDay } from '../_lib/member-visits';
 import CustomDashboardColumns from './custom-dashboard-columns';
 import CustomListRow from './custom-list-row';
+import CustomMemberStats from './custom-member-stats';
 import CustomMembershipPanel from './custom-membership-panel';
 import CustomRenewalNotice from './custom-renewal-notice';
 import CustomSectionLink from './custom-section-link';
 
 type CustomMemberDashboardProps = {
+  name: string;
   dashboard: MemberDashboard;
+  renewalNotice: RenewalNotice | null;
+  visit: Visit | null;
 };
 
-const CustomMemberDashboard = ({ dashboard }: CustomMemberDashboardProps) => {
-  const { next_session: nextSession, recent_visits: visits, coach_name: coachName } = dashboard;
-  const lastVisit = visits.at(0);
+const createNoticeCopy = ({ package_name: packageName, ends_on: endsOn }: RenewalNotice, today: string) => {
+  const isOver = endsOn < today;
+  const { label } = describeMembership({ state: isOver ? 'expired' : 'expiring', ends_on: endsOn }, today);
+
+  return {
+    title: `Your membership ${label.charAt(0).toLowerCase()}${label.slice(1)}`,
+    body: `${packageName}, ${isOver ? 'ended' : 'until'} ${formatDayLabel(endsOn)}. Renew at the front desk with cash or GCash.`,
+  };
+};
+
+const CustomMemberDashboard = ({ name, dashboard, renewalNotice, visit }: CustomMemberDashboardProps) => {
+  const { today, next_session: nextSession, recent_visits: visits, gym_status: gymStatus } = dashboard;
 
   return (
     <>
       <CustomPageHeader
-        title={`Hi, ${dashboard.first_name}`}
-        description={`${formatLongDate(SAMPLE_TODAY)}. Sample data.`}
+        title={`Hi, ${name.split(' ')[0]}`}
+        description={formatLongDate(today)}
         actions={
           <Button asChild variant="ghost" className="max-md:hidden">
             <Link href="/calculators">
@@ -39,40 +58,29 @@ const CustomMemberDashboard = ({ dashboard }: CustomMemberDashboardProps) => {
           </Button>
         }
       />
-      <CustomRenewalNotice
-        title={`Your membership ends in ${dashboard.days_left} days`}
-        body={`${dashboard.package_name}, until ${formatDayLabel(dashboard.end_date)}. Renew at the front desk with cash or GCash.`}
-      />
-      <CustomStatRow
-        className="max-md:order-4"
-        stats={[
-          { label: 'Visits this month', icon: <CalendarCheck aria-hidden="true" />, value: String(dashboard.visits_this_month), hint: describeChange(dashboard.visits_change, 'November') },
-          {
-            label: 'Last visit',
-            icon: <History aria-hidden="true" />,
-            value: lastVisit ? formatShortDate(lastVisit.date) : 'None yet',
-            hint: lastVisit && `${formatDate(lastVisit.date, { weekday: 'long' })}, ${lastVisit.time_label}`,
-          },
-          { label: 'Coaching sessions', icon: <Dumbbell aria-hidden="true" />, value: `${dashboard.sessions_left} left`, hint: `Of ${dashboard.sessions_total}, with ${coachName}` },
-        ]}
-      />
+      {renewalNotice && (
+        <CustomRenewalNotice
+          notificationId={renewalNotice.notification_id}
+          {...createNoticeCopy(renewalNotice, today)}
+        />
+      )}
+      <CustomMemberStats dashboard={dashboard} />
       <CustomDashboardColumns
         main={
           <>
             <CustomSection title="Membership" className="max-md:order-1">
-              <CustomMembershipPanel
-                title={`${dashboard.package_name}, until ${formatLongDate(dashboard.end_date)}`}
-                statusLabel={`Expires in ${dashboard.days_left} days`}
-              />
+              <CustomMembershipPanel membership={dashboard.membership} today={today} visit={visit} />
             </CustomSection>
             <CustomSection
               title="Recent visits"
               action={<CustomSectionLink href="/visits">All attendance</CustomSectionLink>}
               className="max-md:order-5"
             >
-              <CustomDetailList
-                items={visits.map((visit) => ({ label: formatLongDate(visit.date), value: visit.time_label }))}
-              />
+              {visits.length > 0 ? (
+                <CustomDetailList items={groupVisitsByDay(visits)} />
+              ) : (
+                <CustomEmptyState icon={History} title="No visits yet" hint="Your check-ins show here." />
+              )}
             </CustomSection>
           </>
         }
@@ -80,17 +88,31 @@ const CustomMemberDashboard = ({ dashboard }: CustomMemberDashboardProps) => {
           <>
             <CustomPeakHours
               title="Gym right now"
-              description={dashboard.peak_hours_note}
-              hours={dashboard.peak_hours}
+              description={`${describeGymNow(gymStatus)} ${describePeak(gymStatus, today)}`}
+              hours={createHoursNow(gymStatus, today)}
               className="max-md:order-2"
             />
-            <CustomSection title="Next coaching session" className="max-md:order-3">
-              <ul className="border-t">
-                <CustomListRow
-                  title={`${formatLongDate(nextSession.date)}, ${nextSession.time_label}`}
-                  detail={`${nextSession.focus}, ${nextSession.minutes} min, with ${coachName}`}
-                />
-              </ul>
+            <CustomSection
+              title="Next coaching session"
+              action={<CustomSectionLink href="/coaching">Coaching</CustomSectionLink>}
+              className="max-md:order-3"
+            >
+              {nextSession ? (
+                <ul className="border-t">
+                  <CustomListRow
+                    title={`${formatLongDate(toGymDate(nextSession.starts_at))}, ${formatGymTime(nextSession.starts_at)}`}
+                    detail={[
+                      nextSession.type,
+                      `${countMinutes(nextSession.starts_at, nextSession.ends_at)} min`,
+                      nextSession.coach_name && `with ${nextSession.coach_name}`,
+                    ]
+                      .filter(Boolean)
+                      .join(', ')}
+                  />
+                </ul>
+              ) : (
+                <CustomEmptyState icon={CalendarPlus} title="No session booked" />
+              )}
             </CustomSection>
           </>
         }

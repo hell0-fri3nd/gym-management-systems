@@ -5,22 +5,22 @@ import CustomDownloadButton from '@/components/custom/custom-download-button';
 import CustomLinkTabs from '@/components/custom/custom-link-tabs';
 import CustomPageHeader from '@/components/custom/custom-page-header';
 import { reportData } from '@/data/report';
-import { formatDate, SAMPLE_TODAY } from '@/lib/format';
-import { formatMonthLabel } from '@/lib/report-copy';
+import { getGymToday } from '@/lib/clock';
+import { formatDate } from '@/lib/format';
+import { formatDaysOfMonth, formatMonthLabel } from '@/lib/report-copy';
 import { requireRole } from '@/lib/session';
-import { type ReportFilters, reportFiltersSchema } from '@/types/report';
+import { createReportFiltersSchema, type ReportFilters } from '@/types/report';
 
-import CustomReportBody from './_components/custom-report-body';
+import CustomAttendanceReport from './_components/custom-attendance-report';
 import CustomReportDatePicker from './_components/custom-report-date-picker';
-import { getReportCsv } from './_lib/report-csv';
-import { getReportHref } from './_lib/report-url';
+import CustomSalesReport from './_components/custom-sales-report';
+import { getDownloadHref, getReportFileName, getReportHref } from './_lib/report-url';
 
 export const metadata: Metadata = { title: 'Reports' };
 
 const TABS = [
   { value: 'sales', label: 'Sales' },
   { value: 'attendance', label: 'Attendance' },
-  { value: 'shifts', label: 'Shift summaries' },
 ] as const;
 
 const PERIODS = [
@@ -28,25 +28,32 @@ const PERIODS = [
   { value: 'month', label: 'Month' },
 ] as const;
 
-const getRangeLabel = ({ period, date }: ReportFilters) => {
+const getRangeLabel = ({ period, date }: ReportFilters, today: string) => {
   if (period === 'day') return formatDate(date, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-  if (date.slice(0, 7) === SAMPLE_TODAY.slice(0, 7)) return 'December 1 to 26, 2026';
+  if (date.slice(0, 7) !== today.slice(0, 7)) return formatMonthLabel(date);
 
-  return formatMonthLabel(date);
+  return `${formatDaysOfMonth(`${today.slice(0, 7)}-01`, today)}, ${today.slice(0, 4)}`;
 };
+
+const renderReport = async (filters: ReportFilters, today: string) =>
+  filters.tab === 'sales' ? (
+    <CustomSalesReport report={await reportData.getSales(filters)} />
+  ) : (
+    <CustomAttendanceReport report={await reportData.getAttendance(filters)} today={today} />
+  );
 
 const ReportsPage = async ({ searchParams }: PageProps<'/reports'>) => {
   await requireRole('/reports');
 
-  const filters = reportFiltersSchema.parse(await searchParams);
-  const report = await reportData.get(filters);
-  const fileDate = filters.period === 'day' ? filters.date : filters.date.slice(0, 7);
+  const today = getGymToday();
+  const filters = createReportFiltersSchema(today).parse(await searchParams);
+  const report = await renderReport(filters, today);
 
   return (
     <>
       <CustomPageHeader
         title="Reports"
-        description={`${getRangeLabel(filters)}. Sample data.`}
+        description={getRangeLabel(filters, today)}
         actions={
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <CustomLinkTabs
@@ -57,10 +64,10 @@ const ReportsPage = async ({ searchParams }: PageProps<'/reports'>) => {
                 isActive: filters.period === value,
               }))}
             />
-            <CustomReportDatePicker filters={filters} />
+            <CustomReportDatePicker filters={filters} today={today} />
             <CustomDownloadButton
-              table={getReportCsv(report)}
-              fileName={`gym-${filters.tab}-${fileDate}.csv`}
+              href={getDownloadHref(filters)}
+              fileName={getReportFileName(filters)}
               variant="secondary"
             >
               <Download aria-hidden="true" />
@@ -77,7 +84,7 @@ const ReportsPage = async ({ searchParams }: PageProps<'/reports'>) => {
           isActive: filters.tab === value,
         }))}
       />
-      <CustomReportBody report={report} tab={filters.tab} />
+      {report}
     </>
   );
 };

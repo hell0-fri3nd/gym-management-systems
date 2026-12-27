@@ -1,14 +1,16 @@
 'use client';
 
 import { formatHour, getHour } from '@/lib/coaching-dates';
+import type { TimeSlot } from '@/lib/coaching-slots';
 import { formatDate } from '@/lib/format';
 
 import type { ScheduleDay, SlotEntry } from '../_lib/week';
-import type { SessionActions } from './custom-session-dialog';
 import CustomSlot from './custom-slot';
 
-type CustomSlotGridProps = SessionActions & {
+type CustomSlotGridProps = {
   days: ScheduleDay[];
+  now: string;
+  onAdd: (slot: TimeSlot) => void;
 };
 
 const FIRST_HOUR = 7;
@@ -25,7 +27,7 @@ const getHours = (days: ScheduleDay[]) => {
 const getHourEntries = (entries: SlotEntry[], hour: number) =>
   entries.filter((entry) => getHour(entry.slot.start_time) === hour);
 
-const CustomSlotGrid = ({ days, onSettle, onCancel }: CustomSlotGridProps) => (
+const CustomSlotGrid = ({ days, now, onAdd }: CustomSlotGridProps) => (
   <table className="hidden w-full table-fixed border-separate border-spacing-1 lg:table">
     <caption className="sr-only">Booked and open times this week</caption>
     <thead>
@@ -51,13 +53,7 @@ const CustomSlotGrid = ({ days, onSettle, onCancel }: CustomSlotGridProps) => (
             <td key={date} className="p-0 align-top">
               <div className="flex flex-col gap-1">
                 {getHourEntries(entries, hour).map((entry) => (
-                  <CustomSlot
-                    key={entry.slot.start_time}
-                    entry={entry}
-                    layout="cell"
-                    onSettle={onSettle}
-                    onCancel={onCancel}
-                  />
+                  <CustomSlot key={entry.slot.starts_at} entry={entry} layout="cell" now={now} onAdd={onAdd} />
                 ))}
               </div>
             </td>

@@ -1,11 +1,11 @@
 'use client';
 
-import { type FormEvent, useState } from 'react';
-import { Lock } from 'lucide-react';
-import { z } from 'zod';
+import { type SubmitEvent, useState, useTransition } from 'react';
+import { toast } from 'sonner';
 
+import { cancelPayment } from '@/actions/payment';
 import CustomField from '@/components/custom/custom-field';
-import CustomPasswordInput from '@/components/custom/custom-password-input';
+import CustomFormMessage from '@/components/custom/custom-form-message';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -15,77 +15,87 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { cn } from '@/lib/utils';
-import { getFieldErrors, requiredTextSchema } from '@/lib/validation';
-import type { Payment } from '@/types/payment';
+import { formatPeso } from '@/lib/format';
+import { getFieldErrors } from '@/lib/validation';
+import type { ActionFailure } from '@/types/action';
+import type { PackageKind } from '@/types/package';
+import { type Payment, paymentCancelSchema } from '@/types/payment';
 
-import { describeCancel } from '../_lib/payment-format';
+import { describeCancel, getPersonName } from '../_lib/payment-format';
+import CustomPaymentPasswordField from './custom-payment-password-field';
 
 type CustomPaymentCancelDialogProps = {
   payment: Payment;
-  onConfirm: (reason: string) => void;
+  kind?: PackageKind;
+  isAdmin: boolean;
   onClose: () => void;
 };
 
-const cancelPaymentSchema = z.object({
-  reason: requiredTextSchema('Say why this payment is cancelled.'),
-  admin_password: z.string().min(1, "Enter the Admin's password."),
-});
+const CustomPaymentCancelDialog = ({ payment, kind, isAdmin, onClose }: CustomPaymentCancelDialogProps) => {
+  const [errors, setErrors] = useState<ActionFailure['fieldErrors']>({});
+  const [message, setMessage] = useState<string>();
+  const [isCancelling, startCancelling] = useTransition();
 
-const CustomPaymentCancelDialog = ({ payment, onConfirm, onClose }: CustomPaymentCancelDialogProps) => {
-  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const clearError = (field: string) => {
+    setErrors({ ...errors, [field]: undefined });
+    setMessage(undefined);
+  };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const save = async (formData: FormData) => {
+    const failure = await cancelPayment(payment.id, formData);
+
+    if (failure) {
+      setErrors(failure.fieldErrors);
+      setMessage(failure.error);
+      return;
+    }
+
+    onClose();
+    toast.success('Payment cancelled', {
+      description: `${formatPeso(payment.amount)} from ${getPersonName(payment)} is no longer counted.`,
+    });
+  };
+
+  const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const parsed = cancelPaymentSchema.safeParse(Object.fromEntries(new FormData(event.currentTarget)));
+
+    if (isCancelling) return;
+
+    const formData = new FormData(event.currentTarget);
+    const parsed = paymentCancelSchema.safeParse(Object.fromEntries(formData));
 
     if (!parsed.success) {
       setErrors(getFieldErrors(parsed.error));
       return;
     }
 
-    onConfirm(parsed.data.reason);
+    startCancelling(() => save(formData));
   };
 
   return (
-    <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
+    <Dialog open onOpenChange={(isOpen) => !isOpen && !isCancelling && onClose()}>
       <DialogContent className="max-h-dvh gap-6 overflow-y-auto p-6 sm:max-w-md" showCloseButton={false}>
         <DialogHeader>
           <DialogTitle className="text-lg font-semibold">Cancel this payment?</DialogTitle>
-          <DialogDescription>{describeCancel(payment)}</DialogDescription>
+          <DialogDescription>{describeCancel(payment, kind)}</DialogDescription>
         </DialogHeader>
         <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-6">
-          <CustomField id="cancel-reason" label="Reason" error={errors.reason}>
-            <Textarea name="reason" rows={3} onChange={() => setErrors({ ...errors, reason: undefined })} />
+          <CustomField id="cancel-reason" label="Reason" error={errors?.reason}>
+            <Textarea name="reason" rows={3} onChange={() => clearError('reason')} />
           </CustomField>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="cancel-password">
-              <Lock aria-hidden="true" className="size-4" />
-              Admin password
-            </Label>
-            <CustomPasswordInput
-              id="cancel-password"
-              name="admin_password"
-              autoComplete="off"
-              aria-invalid={errors.admin_password ? true : undefined}
-              aria-describedby="cancel-password-message"
-              onChange={() => setErrors({ ...errors, admin_password: undefined })}
-            />
-            <p
-              id="cancel-password-message"
-              className={cn('text-xs text-muted-foreground', errors.admin_password && 'text-destructive')}
-            >
-              {errors.admin_password ?? 'Only the Admin can cancel a payment. Ask them to type it here.'}
-            </p>
-          </div>
+          <CustomPaymentPasswordField
+            isAdmin={isAdmin}
+            error={errors?.password}
+            onChange={() => clearError('password')}
+          />
+          {message && <CustomFormMessage message={message} />}
           <DialogFooter className="mx-0 mb-0 border-0 bg-transparent p-0">
-            <Button variant="secondary" onClick={onClose} type="button">
+            <Button variant="secondary" onClick={onClose} type="button" disabled={isCancelling}>
               Keep payment
             </Button>
-            <Button variant="destructive" type="submit">
-              Cancel payment
+            <Button variant="destructive" type="submit" disabled={isCancelling}>
+              {isCancelling ? 'Cancelling…' : 'Cancel payment'}
             </Button>
           </DialogFooter>
         </form>

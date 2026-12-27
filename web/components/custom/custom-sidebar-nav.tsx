@@ -29,10 +29,12 @@ const CustomSidebarNav = ({ roles }: CustomSidebarNavProps) => {
   return (
     <>
       <SidebarContent className="overflow-x-hidden px-2.5 group-data-[collapsible=icon]:overflow-x-hidden group-data-[collapsible=icon]:overflow-y-auto">
-        <nav aria-label="Main" className="flex flex-col gap-6 pt-2 pb-5">
+        <nav aria-label="Main" className="flex flex-col gap-6 py-5">
           {getNavGroups(roles).map((group) => (
             <SidebarGroup key={group.label} className="p-0 not-first:before:absolute not-first:before:inset-x-0 not-first:before:top-1 not-first:before:h-px not-first:before:bg-border not-first:before:opacity-0 not-first:before:transition-opacity not-first:before:duration-200 motion-reduce:not-first:before:transition-none group-data-[collapsible=icon]:not-first:before:opacity-100">
-              <SidebarGroupLabel className="overflow-hidden px-2.5 whitespace-nowrap transition-opacity duration-200 ease-out motion-reduce:transition-none group-data-[collapsible=icon]:mt-0">{group.label}</SidebarGroupLabel>
+              {!group.isLabelHidden && (
+                <SidebarGroupLabel className="overflow-hidden px-2.5 whitespace-nowrap transition-opacity duration-200 ease-out motion-reduce:transition-none group-data-[collapsible=icon]:mt-0">{group.label}</SidebarGroupLabel>
+              )}
               <SidebarMenu aria-label={group.label} className="gap-2">
                 {group.items.map((item) => {
                   const href = getItemHref(item);

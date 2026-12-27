@@ -1,79 +1,64 @@
 import { z } from 'zod';
 
-import { SAMPLE_TODAY } from '@/lib/format';
-import { membershipStatusSchema } from '@/types/dashboard';
+import { membershipStateSchema, salesBreakdownSchema } from '@/types/dashboard';
 
-export const reportFiltersSchema = z.object({
-  tab: z.enum(['sales', 'attendance', 'shifts']).catch('sales'),
-  period: z.enum(['day', 'month']).catch('month'),
-  date: z.iso.date().catch(SAMPLE_TODAY),
+const FIRST_REPORT_DAY = '2000-01-01';
+
+const busyHourSchema = z.object({
+  weekday: z.number().int().min(1).max(7),
+  hour: z.number().int().min(0).max(23),
+  average_check_ins: z.number(),
 });
 
-export const salesDaySchema = z.object({
-  date: z.iso.date(),
-  memberships: z.string(),
-  walk_ins: z.string(),
-  cancelled: z.string(),
-  total: z.string(),
+export const reportTabSchema = z.enum(['sales', 'attendance']);
+
+export const reportPeriodSchema = z.enum(['day', 'month']);
+
+export const createReportFiltersSchema = (today: string) =>
+  z.object({
+    tab: reportTabSchema.catch('sales'),
+    period: reportPeriodSchema.catch('month'),
+    date: z.iso
+      .date()
+      .refine((date) => date >= FIRST_REPORT_DAY && date <= today)
+      .catch(today),
+  });
+
+export const salesReportSchema = z.object({
+  period: reportPeriodSchema,
+  starts_on: z.iso.date(),
+  ends_on: z.iso.date(),
+  summary: salesBreakdownSchema,
+  change_percent: z.number().int().nullable(),
+  days: z.array(salesBreakdownSchema.extend({ day: z.iso.date() })),
+  staff: z.array(
+    z.object({ user_id: z.uuid(), name: z.string().nullable(), count: z.number().int(), total: z.string() }),
+  ),
 });
 
-export const salesMonthSchema = z.object({
-  total: z.string(),
-  change_percent: z.number(),
-  memberships_total: z.string(),
-  memberships_sold: z.number().int(),
-  walk_ins_total: z.string(),
-  walk_ins_sold: z.number().int(),
-  cancelled_count: z.number().int(),
-  cancelled_total: z.string(),
-  daily_totals: z.array(z.object({ date: z.iso.date(), total: z.string() })),
-  days: z.array(salesDaySchema),
-});
-
-export const attendanceMonthSchema = z.object({
+export const attendanceReportSchema = z.object({
+  period: reportPeriodSchema,
+  starts_on: z.iso.date(),
+  ends_on: z.iso.date(),
   check_ins: z.number().int(),
-  check_ins_per_day: z.number().int(),
+  check_ins_per_day: z.number(),
+  walk_ins: z.number().int(),
   members_who_came: z.number().int(),
   active_members: z.number().int(),
-  walk_ins: z.number().int(),
-  busiest_day: z.string(),
-  busiest_hour: z.string(),
-  busiest_check_ins: z.number().int(),
-  hours: z.array(z.string()),
-  weekdays: z.array(z.object({ label: z.string(), averages: z.array(z.number().int()) })),
+  busy_hours: z.array(busyHourSchema),
+  busiest: busyHourSchema.nullable(),
   inactive_members: z.array(
     z.object({
-      id: z.string(),
+      member_id: z.uuid(),
       name: z.string(),
-      last_visit: z.iso.date(),
-      days_since_visit: z.number().int(),
-      status: membershipStatusSchema,
+      last_visit_on: z.iso.date().nullable(),
+      membership_ends_on: z.iso.date(),
+      membership_state: membershipStateSchema,
     }),
   ),
 });
 
-export const shiftSummarySchema = z.object({
-  id: z.string(),
-  date: z.iso.date(),
-  staff_name: z.string(),
-  hours_label: z.string(),
-  cash_expected: z.string(),
-  cash_counted: z.string(),
-  difference: z.string(),
-  note: z.string().nullable(),
-});
-
-export const reportSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('sales-month'), sales: salesMonthSchema }),
-  z.object({ kind: z.literal('sales-day'), day: salesDaySchema }),
-  z.object({ kind: z.literal('attendance'), attendance: attendanceMonthSchema }),
-  z.object({ kind: z.literal('shifts'), shifts: z.array(shiftSummarySchema) }),
-  z.object({ kind: z.literal('empty') }),
-]);
-
-export type ReportFilters = z.infer<typeof reportFiltersSchema>;
-export type SalesDay = z.infer<typeof salesDaySchema>;
-export type SalesMonth = z.infer<typeof salesMonthSchema>;
-export type AttendanceMonth = z.infer<typeof attendanceMonthSchema>;
-export type ShiftSummary = z.infer<typeof shiftSummarySchema>;
-export type Report = z.infer<typeof reportSchema>;
+export type ReportFilters = z.infer<ReturnType<typeof createReportFiltersSchema>>;
+export type SalesReport = z.infer<typeof salesReportSchema>;
+export type AttendanceReport = z.infer<typeof attendanceReportSchema>;
+export type BusyHour = z.infer<typeof busyHourSchema>;

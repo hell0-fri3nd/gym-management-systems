@@ -1,5 +1,3 @@
-import { z } from 'zod';
-
 const CENTAVOS_PER_PESO = 100;
 
 export const toCentavos = (amount: string): number => {
@@ -14,9 +12,3 @@ export const fromCentavos = (centavos: number): string => {
 
   return `${pesos}.${rest}`;
 };
-
-export const countedCashSchema = z
-  .string()
-  .transform((value) => value.replace(/[₱,\s]/g, ''))
-  .pipe(z.string().regex(/^\d{1,8}(\.\d{1,2})?$/, 'Enter the cash you counted, like 8,850.'))
-  .transform(toCentavos);

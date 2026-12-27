@@ -1,51 +1,49 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { CalendarDays } from 'lucide-react';
+import { toast } from 'sonner';
 
+import { cancelReservation } from '@/actions/coaching';
 import CustomCancelSession from '@/components/custom/custom-cancel-session';
 import CustomEmptyState from '@/components/custom/custom-empty-state';
 import CustomSection from '@/components/custom/custom-section';
-import CustomStatusBadge from '@/components/custom/custom-status-badge';
+import CustomSessionResult from '@/components/custom/custom-session-result';
 import { Button } from '@/components/ui/button';
 import { formatDay, formatTime, formatWhen } from '@/lib/coaching-dates';
-import { canReturnSession, compareSlots } from '@/lib/coaching-slots';
-import { SESSION_RESULTS } from '@/lib/session-results';
-import type { MemberCoaching, MemberSession } from '@/types/coaching';
+import { canReturnSession, type MemberSession } from '@/lib/coaching-slots';
 
 import CustomSessionTable from './custom-session-table';
 
 type CustomMySessionsProps = {
-  coaching: MemberCoaching;
-  onCancel: (session: MemberSession) => void;
+  upcoming: MemberSession[];
+  past: MemberSession[];
+  hasHistory: boolean;
+  now: string;
+  pager: ReactNode;
 };
 
-const CustomMySessions = ({ coaching, onCancel }: CustomMySessionsProps) => {
-  const ordered = [...coaching.sessions].sort(compareSlots);
-  const upcoming = ordered.filter((session) => session.status === 'scheduled');
-  const past = ordered.filter((session) => session.status !== 'scheduled').reverse();
+const handleCancel = async (session: MemberSession) => {
+  const result = await cancelReservation(session.id);
 
-  const getCoachName = (coachId: string) => coaching.coaches.find(({ id }) => id === coachId)?.name ?? 'Coach';
+  if (!result.ok) {
+    toast.error("Couldn't cancel the session", { description: result.error, duration: Infinity });
+    return;
+  }
 
+  toast.success('Session cancelled', {
+    description: result.data.isReturned ? 'You got the session back.' : 'It counts as used.',
+  });
+};
+
+const CustomMySessions = ({ upcoming, past, hasHistory, now, pager }: CustomMySessionsProps) => {
   const getCancelNote = (session: MemberSession) => {
-    const start = `It starts at ${formatTime(session.start_time)} with ${getCoachName(session.coach_id)}.`;
+    const start = `It starts at ${formatTime(session.start_time)} with ${session.coach_name}.`;
 
-    return canReturnSession(session)
+    return canReturnSession(session, now)
       ? `${start} You are cancelling 12 hours or more before, so you get the session back.`
       : `${start} That is less than 12 hours away, so the session counts as used and you don't get it back.`;
-  };
-
-  const renderResult = (session: MemberSession) => {
-    const { label, tone } = SESSION_RESULTS[session.status];
-    const cancelledLabel = session.is_returned ? 'Cancelled, given back' : 'Cancelled, used';
-
-    return (
-      <CustomStatusBadge
-        appearance="plain"
-        tone={tone}
-        label={session.status === 'cancelled' ? cancelledLabel : label}
-      />
-    );
   };
 
   return (
@@ -65,13 +63,12 @@ const CustomMySessions = ({ coaching, onCancel }: CustomMySessionsProps) => {
         ) : (
           <CustomSessionTable
             sessions={upcoming}
-            getCoachName={getCoachName}
             lastColumn={<span className="sr-only">Actions</span>}
             renderLast={(session) => (
               <CustomCancelSession
                 title={`Cancel your session on ${formatDay(session.date)}?`}
                 description={getCancelNote(session)}
-                onConfirm={() => onCancel(session)}
+                onConfirm={() => handleCancel(session)}
               >
                 <Button
                   variant="secondary"
@@ -86,12 +83,20 @@ const CustomMySessions = ({ coaching, onCancel }: CustomMySessionsProps) => {
         )}
       </CustomSection>
       <CustomSection title="Past">
-        <CustomSessionTable
-          sessions={past}
-          getCoachName={getCoachName}
-          lastColumn="Result"
-          renderLast={renderResult}
-        />
+        {past.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {hasHistory
+              ? 'No past sessions on this page. Older ones are on the next page.'
+              : 'Your finished and cancelled sessions show here.'}
+          </p>
+        ) : (
+          <CustomSessionTable
+            sessions={past}
+            lastColumn="Result"
+            renderLast={(session) => <CustomSessionResult session={session} />}
+          />
+        )}
+        {pager}
         <p className="text-xs text-muted-foreground">
           Missed sessions count as used. Talk to your coach if that seems wrong.
         </p>

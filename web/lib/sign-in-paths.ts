@@ -2,8 +2,9 @@ import { z } from 'zod';
 
 export const SIGN_IN_PATH = '/sign-in';
 export const PIN_PATH = '/sign-in/pin';
+export const FORGOT_PASSWORD_PATH = '/forgot-password';
 export const HOME_PATH = '/dashboard';
-export const SIGN_IN_REASONS = ['session_ended', 'pin_locked'] as const;
+export const SIGN_IN_REASONS = ['session_ended', 'pin_locked', 'password_set'] as const;
 
 export type SignInReason = (typeof SIGN_IN_REASONS)[number];
 

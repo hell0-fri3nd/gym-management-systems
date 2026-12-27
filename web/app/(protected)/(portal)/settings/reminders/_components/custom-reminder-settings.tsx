@@ -1,64 +1,30 @@
 'use client';
 
-import { type ReactNode, type SubmitEvent, useState } from 'react';
-import { toast } from 'sonner';
+import type { ReactNode } from 'react';
 
 import CustomField from '@/components/custom/custom-field';
+import CustomFormMessage from '@/components/custom/custom-form-message';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
-import { getFieldErrors } from '@/lib/validation';
-import { type ReminderSampleMember, type ReminderSettings, reminderSettingsSchema } from '@/types/reminder';
+import type { ReminderSample, ReminderSettings } from '@/types/reminder';
 
-import CustomReminderChoices from './custom-reminder-choices';
+import CustomSettingChoices from '../../_components/custom-setting-choices';
+import { CHANNEL_OPTIONS, TIMING_OPTIONS } from '../_lib/reminder-options';
+import { useReminderSettings } from '../_lib/use-reminder-settings';
+
 import CustomReminderPreview from './custom-reminder-preview';
 
 type CustomReminderSettingsProps = {
   initialSettings: ReminderSettings;
-  sampleMember: ReminderSampleMember;
+  sample: ReminderSample;
   children: ReactNode;
 };
 
-const TIMING_OPTIONS = [
-  { value: '7_days_before', label: '7 days before it ends' },
-  { value: '3_days_before', label: '3 days before it ends' },
-  { value: 'on_the_day', label: 'On the day it ends' },
-  { value: '3_days_after', label: '3 days after it ended', hint: 'One last message. No more after this.' },
-] as const;
-
-const CHANNEL_OPTIONS = [
-  {
-    value: 'in_app',
-    label: 'In the app',
-    hint: 'A notice on the member’s home screen, plus a phone notification if they allowed it',
-  },
-  { value: 'text', label: 'Text message', hint: 'To the contact number on file' },
-  { value: 'email', label: 'Email', hint: 'Only if the member gave one' },
-] as const;
-
-const CustomReminderSettings = ({ initialSettings, sampleMember, children }: CustomReminderSettingsProps) => {
-  const [settings, setSettings] = useState(initialSettings);
-  const [hasSubmitted, setHasSubmitted] = useState(false);
-
-  const result = reminderSettingsSchema.safeParse(settings);
-  const errors = hasSubmitted && !result.success ? getFieldErrors(result.error) : {};
-
-  const handleChange = (change: Partial<ReminderSettings>) => setSettings((current) => ({ ...current, ...change }));
-
-  const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setHasSubmitted(true);
-
-    if (!result.success) return;
-
-    toast.success('Reminder settings saved', {
-      description: result.data.is_on ? 'The next reminders use them.' : 'Reminders are off. Nobody gets a message.',
-    });
-  };
-
-  const handleTest = () =>
-    toast.info('No text was sent', { description: 'This screen uses sample data. Text messages are not connected yet.' });
+const CustomReminderSettings = ({ initialSettings, sample, children }: CustomReminderSettingsProps) => {
+  const { settings, errors, failure, isSaving, isTesting, changeSettings, handleSubmit, handleTest } =
+    useReminderSettings(initialSettings);
 
   return (
     <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -75,39 +41,41 @@ const CustomReminderSettings = ({ initialSettings, sampleMember, children }: Cus
           <Switch
             id="reminders-on"
             aria-describedby="reminders-on-hint"
-            checked={settings.is_on}
-            onCheckedChange={(isOn) => handleChange({ is_on: isOn })}
+            checked={settings.is_enabled}
+            onCheckedChange={(isEnabled) => changeSettings({ is_enabled: isEnabled })}
           />
         </div>
-        <CustomReminderChoices
+        <CustomSettingChoices
           id="reminder-timings"
           legend="When to send"
           options={TIMING_OPTIONS}
-          selected={settings.timings}
+          values={settings}
           error={errors.timings}
-          onChange={(timings) => handleChange({ timings })}
+          onToggle={(name, isChecked) => changeSettings({ [name]: isChecked })}
+          className="border-b pb-8"
         />
-        <CustomReminderChoices
+        <CustomSettingChoices
           id="reminder-channels"
           legend="Send by"
           options={CHANNEL_OPTIONS}
-          selected={settings.channels}
+          values={settings}
           error={errors.channels}
-          onChange={(channels) => handleChange({ channels })}
+          onToggle={(name, isChecked) => changeSettings({ [name]: isChecked })}
+          className="border-b pb-8"
         />
         <CustomField
           id="reminder-send-at"
           label="Send at"
           hint="No messages before 8 AM or after 8 PM."
-          error={errors.send_at}
+          error={errors.send_time}
         >
           <Input
             type="time"
             min="08:00"
             max="20:00"
             className="max-w-52"
-            value={settings.send_at}
-            onChange={(event) => handleChange({ send_at: event.target.value })}
+            value={settings.send_time}
+            onChange={(event) => changeSettings({ send_time: event.target.value })}
           />
         </CustomField>
         <CustomField
@@ -119,18 +87,22 @@ const CustomReminderSettings = ({ initialSettings, sampleMember, children }: Cus
           <Textarea
             className="min-h-28 px-3.5"
             value={settings.message}
-            onChange={(event) => handleChange({ message: event.target.value })}
+            onChange={(event) => changeSettings({ message: event.target.value })}
           />
         </CustomField>
+        {failure && <CustomFormMessage message={failure.error} />}
         <div className="flex flex-col gap-2 md:flex-row">
-          <Button type="submit">Save changes</Button>
-          <Button type="button" variant="secondary" onClick={handleTest}>
-            Send a test to my number
+          <Button type="submit" disabled={isSaving}>
+            {isSaving ? 'Saving…' : 'Save changes'}
+          </Button>
+          <Button type="button" variant="secondary" disabled={isSaving || isTesting} onClick={handleTest}>
+            {isTesting ? 'Sending…' : 'Send a test to my number'}
           </Button>
         </div>
+        <p className="text-xs text-muted-foreground">The test uses the saved message.</p>
       </form>
       <div className="flex min-w-0 flex-col gap-4">
-        <CustomReminderPreview message={settings.message} member={sampleMember} />
+        <CustomReminderPreview message={settings.message} sample={sample} />
         {children}
       </div>
     </div>

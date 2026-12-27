@@ -5,7 +5,6 @@ import { ArrowLeft } from 'lucide-react';
 
 import CustomPackagePicker from '@/components/custom/custom-package-picker';
 import { Button } from '@/components/ui/button';
-import { SAMPLE_TODAY } from '@/lib/format';
 import type { Package } from '@/types/package';
 
 import { focusFirstError } from '../../_lib/focus-first-error';
@@ -16,6 +15,7 @@ type CustomRegisterPackageProps = {
   onPackageChange: (packageId: string) => void;
   startsOn: string;
   onStartsOnChange: (startsOn: string) => void;
+  earliestStart: string;
   startsError?: string;
   endsOn?: string;
   onBack: () => void;
@@ -47,7 +47,6 @@ const CustomRegisterPackage = ({
     <form noValidate onSubmit={handleSubmit} className="flex min-w-0 flex-col gap-8">
       <CustomPackagePicker
         {...pickerProps}
-        earliestStart={SAMPLE_TODAY}
         startsError={hasSubmitted ? startsError : undefined}
         endsOn={endsOn}
       />

@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
 import { ROLES } from '@/lib/navigation';
+import { passwordChangeSchema, signInSchema } from '@/types/account';
+
+const MAX_TOKEN_LENGTH = 200;
+const LINK_NOT_VALID = 'This link does not work. Ask for a new one.';
 
 const timestampSchema = z.iso.datetime({ offset: true });
 
@@ -26,3 +30,15 @@ export const currentUserSchema = z.object({
 });
 
 export type CurrentUser = z.infer<typeof currentUserSchema>;
+
+export const passwordLinkRequestSchema = signInSchema.pick({ identifier: true });
+
+export type PasswordLinkRequest = z.infer<typeof passwordLinkRequestSchema>;
+
+export const newPasswordSchema = z.object({ password: passwordChangeSchema.shape.new_password });
+
+export const passwordSettingSchema = newPasswordSchema.extend({
+  token: z.string(LINK_NOT_VALID).min(1, LINK_NOT_VALID).max(MAX_TOKEN_LENGTH, LINK_NOT_VALID),
+});
+
+export type PasswordSetting = z.infer<typeof passwordSettingSchema>;

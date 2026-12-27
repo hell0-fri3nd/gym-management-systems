@@ -1,21 +1,28 @@
 'use client';
 
-import { type SubmitEvent, useState } from 'react';
+import { type SubmitEvent, useState, useTransition } from 'react';
+import { toast } from 'sonner';
 
+import { addAvailability } from '@/actions/coaching';
 import CustomField from '@/components/custom/custom-field';
+import CustomFormMessage from '@/components/custom/custom-form-message';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { WEEKDAYS } from '@/lib/coaching-dates';
-import { countSlots } from '@/lib/coaching-slots';
+import { createAvailableTimes } from '@/lib/coaching-availability';
+import { countSlots } from '@/lib/coaching-dates';
 import { getFieldErrors } from '@/lib/validation';
-import { type AvailabilityForm, availabilityFormSchema } from '@/types/coaching';
+import type { ActionFailure } from '@/types/action';
+import { availabilityFormSchema } from '@/types/coaching';
+
+import CustomWeekdayField from './custom-weekday-field';
 
 type CustomAvailabilityFormProps = {
-  onSave: (form: AvailabilityForm) => void;
-  onCancel: () => void;
+  weekStart: string;
+  today: string;
+  onClose: () => void;
 };
 
 const SESSION_LENGTHS = ['30', '45', '60', '90'] as const;
@@ -28,69 +35,55 @@ const INITIAL_VALUES = {
   is_weekly: true,
 };
 
-const CustomAvailabilityForm = ({ onSave, onCancel }: CustomAvailabilityFormProps) => {
+const CustomAvailabilityForm = ({ weekStart, today, onClose }: CustomAvailabilityFormProps) => {
   const [values, setValues] = useState(INITIAL_VALUES);
   const [hasTriedSaving, setHasTriedSaving] = useState(false);
-  const parsed = availabilityFormSchema.safeParse(values);
-  const errors = hasTriedSaving && parsed.error ? getFieldErrors(parsed.error) : {};
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
+  const [isSaving, startSaving] = useTransition();
+  const parsed = availabilityFormSchema.safeParse({ ...values, week_start: weekStart });
+  const errors = hasTriedSaving && parsed.error ? getFieldErrors(parsed.error) : failure?.fieldErrors;
   const sessionCount = parsed.success
-    ? parsed.data.weekdays.length * countSlots(parsed.data.start_time, parsed.data.end_time, parsed.data.session_minutes)
+    ? createAvailableTimes(parsed.data, today).length *
+      countSlots(parsed.data.start_time, parsed.data.end_time, parsed.data.session_minutes)
     : 0;
-  const period = values.is_weekly ? 'a week' : 'this week';
+  const period = values.is_weekly ? 'a week' : 'in the week you are looking at';
 
   const handleChange = (change: Partial<typeof INITIAL_VALUES>) => setValues((current) => ({ ...current, ...change }));
-
-  const handleToggleDay = (weekday: number) =>
-    handleChange({
-      weekdays: values.weekdays.includes(weekday)
-        ? values.weekdays.filter((day) => day !== weekday)
-        : [...values.weekdays, weekday],
-    });
 
   const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     setHasTriedSaving(true);
 
-    if (parsed.success && sessionCount > 0) onSave(parsed.data);
+    if (!parsed.success || sessionCount === 0) return;
+
+    startSaving(async () => {
+      const result = await addAvailability(parsed.data);
+
+      setFailure(result);
+
+      if (result) return;
+
+      onClose();
+      toast.success('Available times saved', { description: 'Members can book the open times now.' });
+    });
   };
 
   return (
     <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-5">
-      <fieldset className="flex flex-col gap-2" aria-describedby={errors.weekdays ? 'weekdays-message' : undefined}>
-        <legend className="mb-2 text-sm font-medium">Days</legend>
-        <div className="flex flex-wrap gap-2">
-          {WEEKDAYS.map(({ value, label }) => {
-            const isSelected = values.weekdays.includes(value);
-
-            return (
-              <Button
-                key={value}
-                size="sm"
-                variant={isSelected ? 'default' : 'outline'}
-                aria-pressed={isSelected}
-                onClick={() => handleToggleDay(value)}
-                type="button"
-              >
-                {label}
-              </Button>
-            );
-          })}
-        </div>
-        {errors.weekdays && (
-          <p id="weekdays-message" className="text-xs text-destructive">
-            {errors.weekdays}
-          </p>
-        )}
-      </fieldset>
+      <CustomWeekdayField
+        weekdays={values.weekdays}
+        error={errors?.weekdays}
+        onChange={(weekdays) => handleChange({ weekdays })}
+      />
       <div className="grid grid-cols-2 gap-3">
-        <CustomField id="start-time" label="From" error={errors.start_time}>
+        <CustomField id="start-time" label="From" error={errors?.start_time}>
           <Input
             type="time"
             value={values.start_time}
             onChange={(event) => handleChange({ start_time: event.target.value })}
           />
         </CustomField>
-        <CustomField id="end-time" label="To" error={errors.end_time}>
+        <CustomField id="end-time" label="To" error={errors?.end_time}>
           <Input
             type="time"
             value={values.end_time}
@@ -129,13 +122,16 @@ const CustomAvailabilityForm = ({ onSave, onCancel }: CustomAvailabilityFormProp
       <p aria-live="polite" className="rounded-xl bg-muted p-4">
         {sessionCount > 0
           ? `This opens ${sessionCount} ${sessionCount === 1 ? 'session' : 'sessions'} ${period} for members to book. Times that clash with a booked session are skipped.`
-          : 'This opens no sessions yet. Choose a day, and leave room for at least one session between From and To.'}
+          : 'This opens no sessions yet. Choose a day that is not over, and leave room for at least one session between From and To.'}
       </p>
+      {failure && <CustomFormMessage message={failure.error} />}
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="secondary" onClick={onCancel}>
+        <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit">Save times</Button>
+        <Button type="submit" disabled={isSaving}>
+          {isSaving ? 'Saving…' : 'Save times'}
+        </Button>
       </div>
     </form>
   );

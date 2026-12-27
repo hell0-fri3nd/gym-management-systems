@@ -25,11 +25,13 @@ In `components/custom/`. Add a row when a component moves here.
 | `CustomThemeProvider`, `CustomThemeSwitch` | Light, dark, or same as the device: three buttons, in the user menu and on sign-in |
 | `CustomGymNowPanel` | How busy the gym is, beside sign-in; always dark |
 | `CustomPeakHours`, `CustomRenewalRow` | Peak hours chart; one member due for renewal |
+| `CustomCoachField` | Choose an active coach |
 | `CustomPackagePicker`, `CustomOrderSummary`, `CustomCashReceived` | Choose a package, summary, cash and change |
+| `CustomSessionResult` | How a coaching session ended, on `/coaching` and `/clients` |
 | `CustomSettingsHeader` | Title and tabs of the settings pages |
 | `CustomPinInput`, `CustomPinForm` | Six masked PIN boxes; set or change the PIN with the password |
 | `CustomFormMessage` | The error of a whole form |
 | `CustomBodyFields`, `CustomNumberField`, `CustomUnitToggle` | Height and weight in metric or imperial |
-| `CustomVisitDuration`, `CustomVisitTime`, `CustomVisitPreview` | How long a visit was; a clock time; sample-state picker |
+| `CustomVisitDuration`, `CustomVisitTime` | How long a visit was; a clock time |
 | `CustomDayPicker`, `CustomCancelSession` | Pick a day from a row of dates; confirm cancelling a coaching session |
 | `CustomDownloadButton` | Downloads a table as a CSV file |

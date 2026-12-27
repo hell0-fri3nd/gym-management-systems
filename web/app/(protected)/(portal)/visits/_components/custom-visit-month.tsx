@@ -1,28 +1,25 @@
 import CustomSection from '@/components/custom/custom-section';
 import { formatDate } from '@/lib/format';
-import type { VisitMonth } from '@/types/visit';
 
+import type { VisitMonth } from '../_lib/visit-months';
 import CustomVisitRow from './custom-visit-row';
 
 type CustomVisitMonthProps = {
   month: VisitMonth;
-  isLatest: boolean;
 };
 
-const CustomVisitMonth = ({ month, isLatest }: CustomVisitMonthProps) => (
+const formatVisits = (count: number) => (count === 1 ? '1 visit' : `${count} visits`);
+
+const CustomVisitMonth = ({ month: { month, visits, is_complete: isComplete } }: CustomVisitMonthProps) => (
   <CustomSection
-    title={formatDate(month.month, { month: 'long', year: 'numeric' })}
-    action={`${month.total} visits`}
+    title={formatDate(month, { month: 'long', year: 'numeric' })}
+    action={isComplete ? formatVisits(visits.length) : undefined}
   >
     <ul className="flex flex-col">
-      {month.visits.map((visit) => (
+      {visits.map((visit) => (
         <CustomVisitRow key={visit.id} visit={visit} />
       ))}
     </ul>
-    <p className="text-sm text-muted-foreground">
-      Showing {month.visits.length} of {month.total}.
-      {isLatest && ' Older visits load as you scroll. Visits left open close at 10 PM.'}
-    </p>
   </CustomSection>
 );
 

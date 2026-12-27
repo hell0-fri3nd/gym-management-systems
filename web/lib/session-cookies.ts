@@ -21,7 +21,7 @@ type SessionCookie = {
 
 const claimsSchema = z.object({ exp: z.number() });
 
-const isSecureRequest = (requestHeaders: Headers) =>
+export const isSecureRequest = (requestHeaders: Headers): boolean =>
   getEnv().NODE_ENV !== 'development' || (requestHeaders.get('x-forwarded-proto') ?? '').startsWith('https');
 
 export const createSessionCookie = (

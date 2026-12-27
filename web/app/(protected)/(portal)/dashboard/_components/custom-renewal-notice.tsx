@@ -1,20 +1,28 @@
 'use client';
 
-import { useState } from 'react';
+import { useTransition } from 'react';
 import { Bell, X } from 'lucide-react';
+import { toast } from 'sonner';
 
+import { dismissNotification } from '@/actions/notification';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 type CustomRenewalNoticeProps = {
+  notificationId: string;
   title: string;
   body: string;
 };
 
-const CustomRenewalNotice = ({ title, body }: CustomRenewalNoticeProps) => {
-  const [isOpen, setIsOpen] = useState(true);
+const CustomRenewalNotice = ({ notificationId, title, body }: CustomRenewalNoticeProps) => {
+  const [isClosing, startClosing] = useTransition();
 
-  if (!isOpen) return null;
+  const handleClose = () =>
+    startClosing(async () => {
+      const failure = await dismissNotification(notificationId);
+
+      if (failure) toast.error('Notice not closed', { description: failure.error, duration: Infinity });
+    });
 
   return (
     <section
@@ -30,7 +38,13 @@ const CustomRenewalNotice = ({ title, body }: CustomRenewalNoticeProps) => {
       </div>
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button variant="ghost" size="icon-lg" aria-label="Close renewal notice" onClick={() => setIsOpen(false)}>
+          <Button
+            variant="ghost"
+            size="icon-lg"
+            aria-label="Close renewal notice"
+            disabled={isClosing}
+            onClick={handleClose}
+          >
             <X aria-hidden="true" />
           </Button>
         </TooltipTrigger>

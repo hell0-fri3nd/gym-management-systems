@@ -8,6 +8,8 @@ import {
   accessTokenSchema,
   type CurrentUser,
   currentUserSchema,
+  type PasswordLinkRequest,
+  type PasswordSetting,
   type TokenPair,
   tokenPairSchema,
 } from '@/types/auth';
@@ -53,6 +55,22 @@ export const authData = {
       schema: z.undefined(),
       isPublic: true,
       timeoutMs: SIGN_OUT_TIMEOUT_MS,
+    }),
+
+  requestPasswordLink: ({ identifier }: PasswordLinkRequest): Promise<undefined> =>
+    apiFetch('/auth/password-links', {
+      method: 'POST',
+      body: { identifier },
+      schema: z.undefined(),
+      isPublic: true,
+    }),
+
+  setPassword: ({ token, password }: PasswordSetting): Promise<undefined> =>
+    apiFetch('/auth/password', {
+      method: 'POST',
+      body: { token, password },
+      schema: z.undefined(),
+      isPublic: true,
     }),
 
   me: (): Promise<CurrentUser> => apiFetch('/auth/me', { schema: currentUserSchema }),

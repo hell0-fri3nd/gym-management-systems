@@ -1,76 +1,100 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { type ReactNode, useState, useTransition } from 'react';
+import type { z } from 'zod';
 
-import CustomChoiceCard from '@/components/custom/custom-choice-card';
 import CustomField from '@/components/custom/custom-field';
+import CustomFormMessage from '@/components/custom/custom-form-message';
 import { Button } from '@/components/ui/button';
 import { DialogDescription } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { RadioGroup } from '@/components/ui/radio-group';
-import { formatPhone } from '@/lib/format';
-import { type AccountInput, accountInputSchema, STAFF_ROLES, type StaffAccount } from '@/types/account';
-
-import { ROLE_DETAILS } from '../_lib/roles';
 import { useZodForm } from '@/hooks/use-zod-form';
+import { formatPhone } from '@/lib/format';
+import {
+  accountDetailsSchema,
+  accountRolesSchema,
+  STAFF_ROLES,
+  type StaffAccount,
+  type StaffRole,
+} from '@/types/account';
+import type { ActionFailure } from '@/types/action';
+
+import { saveAccount } from '../_lib/save-account';
+import CustomRoleOptions from './custom-role-options';
 
 type CustomAccountFormProps = {
   account?: StaffAccount;
-  onSave: (input: AccountInput) => void;
-  onCancel: () => void;
+  onClose: () => void;
   children?: ReactNode;
 };
 
-const CustomAccountForm = ({ account, onSave, onCancel, children }: CustomAccountFormProps) => {
-  const { values, errors, setValue, getInputProps, handleSubmit } = useZodForm(accountInputSchema, {
-    full_name: account?.full_name ?? '',
+const CustomAccountForm = ({ account, onClose, children }: CustomAccountFormProps) => {
+  const [roles, setRoles] = useState<StaffRole[]>(
+    account ? STAFF_ROLES.filter((role) => account.roles.includes(role)) : ['staff'],
+  );
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
+  const [isSaving, startSaving] = useTransition();
+  const { values, errors, getInputProps, handleSubmit } = useZodForm(accountDetailsSchema, {
+    name: account?.name ?? '',
     contact_number: formatPhone(account?.contact_number ?? ''),
     email: account?.email ?? '',
-    role: account?.role ?? 'staff',
   });
-  const firstName = values.full_name.trim().split(/\s+/).at(0) || 'This person';
+  const checkedRoles = accountRolesSchema.safeParse(roles);
+  const rolesError = checkedRoles.success ? undefined : checkedRoles.error.issues.at(0)?.message;
+  const serverErrors = failure?.fieldErrors;
+  const firstName = values.name.trim().split(/\s+/).at(0) || 'This person';
+
+  const handleValid = (details: z.infer<typeof accountDetailsSchema>) => {
+    if (!checkedRoles.success) return;
+
+    setFailure(null);
+    startSaving(async () => {
+      const result = await saveAccount(account?.id, { ...details, roles: checkedRoles.data });
+
+      setFailure(result);
+      if (!result) onClose();
+    });
+  };
 
   return (
-    <form noValidate onSubmit={handleSubmit(onSave)} className="flex min-w-0 flex-col gap-6">
-      <CustomField id="account-name" label="Full name" error={errors.full_name}>
-        <Input {...getInputProps('full_name')} autoComplete="off" />
+    <form noValidate onSubmit={handleSubmit(handleValid)} className="flex min-w-0 flex-col gap-6">
+      <CustomField id="account-name" label="Full name" error={errors.name ?? serverErrors?.name}>
+        <Input {...getInputProps('name')} autoComplete="off" />
       </CustomField>
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-4">
-        <CustomField id="account-contact" label="Contact number" error={errors.contact_number}>
+        <CustomField
+          id="account-contact"
+          label="Contact number"
+          error={errors.contact_number ?? serverErrors?.contact_number}
+        >
           <Input {...getInputProps('contact_number')} type="tel" autoComplete="off" />
         </CustomField>
-        <CustomField id="account-email" label="Email (optional)" error={errors.email}>
+        <CustomField id="account-email" label="Email (optional)" error={errors.email ?? serverErrors?.email}>
           <Input {...getInputProps('email')} type="email" autoComplete="off" />
         </CustomField>
       </div>
-      <div className="flex flex-col gap-2">
-        <p id="account-role" className="text-sm leading-none font-medium">
-          Role
-        </p>
-        <RadioGroup aria-labelledby="account-role" value={values.role} onValueChange={(role) => setValue('role', role)}>
-          {STAFF_ROLES.map((role) => (
-            <CustomChoiceCard
-              key={role}
-              id={`account-role-${role}`}
-              value={role}
-              title={ROLE_DETAILS[role].label}
-              description={ROLE_DETAILS[role].description}
-            />
-          ))}
-        </RadioGroup>
-      </div>
+      <CustomRoleOptions
+        roles={roles}
+        lockedRole={account?.is_self ? 'admin' : undefined}
+        note={account?.roles.includes('member') ? 'This person is also a member, and stays one.' : undefined}
+        error={rolesError ?? serverErrors?.roles}
+        onChange={setRoles}
+      />
       {children}
       {!account && (
         <DialogDescription className="rounded-lg bg-muted p-4 text-foreground">
-          {firstName} gets a text with a link to set their own password. You never see it. The link works once and ends
-          after 24 hours.
+          We text {firstName} a link to set their own password. You never see it. The link works once and ends after 24
+          hours.
         </DialogDescription>
       )}
+      {failure && <CustomFormMessage message={failure.error} />}
       <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
-        <Button type="button" variant="secondary" onClick={onCancel}>
+        <Button type="button" variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit">{account ? 'Save changes' : 'Create account'}</Button>
+        <Button type="submit" disabled={isSaving}>
+          {isSaving ? 'Saving…' : account ? 'Save changes' : 'Create account'}
+        </Button>
       </div>
     </form>
   );

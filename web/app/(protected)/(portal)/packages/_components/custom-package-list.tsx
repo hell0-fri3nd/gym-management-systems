@@ -1,14 +1,13 @@
 import CustomStatusBadge from '@/components/custom/custom-status-badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatPeso } from '@/lib/format';
-import type { Package, PackageForm } from '@/types/package';
+import type { Package } from '@/types/package';
 
 import { formatPackageLength } from '../_lib/package-format';
 import CustomPackageEditButton from './custom-package-edit-button';
 
 type CustomPackageListProps = {
   packages: Package[];
-  onEdit: (id: string, values: PackageForm) => void;
 };
 
 const COLUMNS = ['Package', 'Length', 'Price', 'Sold this month', 'Status'] as const;
@@ -20,7 +19,7 @@ const renderStatus = (isOnSale: boolean) =>
     <span className="text-muted-foreground">Hidden</span>
   );
 
-const CustomPackageList = ({ packages, onEdit }: CustomPackageListProps) => (
+const CustomPackageList = ({ packages }: CustomPackageListProps) => (
   <>
     <div className="hidden border-b lg:block">
       <Table>
@@ -42,10 +41,10 @@ const CustomPackageList = ({ packages, onEdit }: CustomPackageListProps) => (
               <TableCell className="py-3 pl-0 font-medium whitespace-normal wrap-anywhere">{item.name}</TableCell>
               <TableCell className="tabular-nums">{formatPackageLength(item)}</TableCell>
               <TableCell className="tabular-nums">{formatPeso(item.price)}</TableCell>
-              <TableCell className="tabular-nums">{item.sold_this_month}</TableCell>
+              <TableCell className="tabular-nums">{item.sold_this_month ?? '—'}</TableCell>
               <TableCell>{renderStatus(item.is_on_sale)}</TableCell>
               <TableCell className="pr-0 text-right">
-                <CustomPackageEditButton item={item} packages={packages} onEdit={onEdit} size="sm" />
+                <CustomPackageEditButton item={item} packages={packages} size="sm" />
               </TableCell>
             </TableRow>
           ))}
@@ -60,7 +59,7 @@ const CustomPackageList = ({ packages, onEdit }: CustomPackageListProps) => (
               { label: 'Package', value: <span className="font-medium">{item.name}</span> },
               { label: 'Length', value: formatPackageLength(item) },
               { label: 'Price', value: formatPeso(item.price) },
-              { label: 'Sold this month', value: item.sold_this_month },
+              { label: 'Sold this month', value: item.sold_this_month ?? '—' },
               { label: 'Status', value: renderStatus(item.is_on_sale) },
             ].map(({ label, value }) => (
               <div key={label} className="flex justify-between gap-4">
@@ -69,12 +68,7 @@ const CustomPackageList = ({ packages, onEdit }: CustomPackageListProps) => (
               </div>
             ))}
           </dl>
-          <CustomPackageEditButton
-            item={item}
-            packages={packages}
-            onEdit={onEdit}
-            size="default"
-          />
+          <CustomPackageEditButton item={item} packages={packages} size="default" />
         </li>
       ))}
     </ul>

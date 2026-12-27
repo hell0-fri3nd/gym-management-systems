@@ -7,16 +7,16 @@ import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { toDateString, toLocalDate } from '@/lib/coaching-dates';
-import { SAMPLE_TODAY } from '@/lib/format';
 
 type CustomMoreDatesProps = {
   selectedDate: string;
+  today: string;
   onSelect: (date: string) => void;
 };
 
-const CustomMoreDates = ({ selectedDate, onSelect }: CustomMoreDatesProps) => {
+const CustomMoreDates = ({ selectedDate, today, onSelect }: CustomMoreDatesProps) => {
   const [isOpen, setIsOpen] = useState(false);
-  const today = toLocalDate(SAMPLE_TODAY);
+  const firstDay = toLocalDate(today);
 
   const handleSelect = (day: Date) => {
     setIsOpen(false);
@@ -36,10 +36,10 @@ const CustomMoreDates = ({ selectedDate, onSelect }: CustomMoreDatesProps) => {
           mode="single"
           required
           weekStartsOn={1}
-          today={today}
+          today={firstDay}
           defaultMonth={toLocalDate(selectedDate)}
           selected={toLocalDate(selectedDate)}
-          disabled={{ before: today }}
+          disabled={{ before: firstDay }}
           onSelect={handleSelect}
           className="[--cell-size:--spacing(11)]"
         />

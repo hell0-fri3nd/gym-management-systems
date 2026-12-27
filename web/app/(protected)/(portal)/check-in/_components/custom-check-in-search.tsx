@@ -1,4 +1,4 @@
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import Link from 'next/link';
 import { Search, UserSearch } from 'lucide-react';
 
@@ -6,56 +6,51 @@ import CustomEmptyState from '@/components/custom/custom-empty-state';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import type { CheckInMember } from '@/types/check-in';
+import type { MemberSearch } from '@/types/check-in';
 
 import { getMembershipCopy } from '../_lib/check-in-format';
+import { type DeskMember, fromMember } from '../_lib/check-in-result';
 import CustomCheckInPerson from './custom-check-in-person';
 
 const MIN_QUERY_LENGTH = 2;
 
 type CustomCheckInSearchProps = {
-  members: CheckInMember[];
+  search: MemberSearch;
   query: string;
+  today: string;
+  isPending: boolean;
   onQueryChange: (query: string) => void;
-  onCheckIn: (member: CheckInMember) => void;
-  onShowExpired: (member: CheckInMember) => void;
+  onCheckIn: (member: DeskMember) => void;
+  onShowExpired: (member: DeskMember) => void;
 };
 
-const findMembers = (members: CheckInMember[], query: string) => {
-  const text = query.trim().toLowerCase();
-  const digits = text.replace(/[\s-]/g, '');
+const getHint = (query: string, { query: searched, members, total }: MemberSearch) => {
+  if (query.length < MIN_QUERY_LENGTH) return 'Type at least 2 letters. Use this only when someone has no phone.';
+  if (query !== searched) return 'Searching…';
+  if (total === 0) return 'No members found.';
+  if (total > members.length) return `Showing ${members.length} of ${total} members. Type more of the name.`;
 
-  if (text.length < MIN_QUERY_LENGTH) return null;
-
-  return members.filter(
-    (member) =>
-      member.name.toLowerCase().includes(text) ||
-      member.account_number.toLowerCase().includes(text) ||
-      (digits.length > 0 && member.contact_number.includes(digits)),
-  );
-};
-
-const getHint = (matches: CheckInMember[] | null) => {
-  if (!matches) return 'Type at least 2 letters. Use this only when someone has no phone.';
-  if (matches.length === 0) return 'No members found.';
-
-  return `${matches.length} ${matches.length === 1 ? 'member' : 'members'} found. Match the face with the photo first.`;
+  return `${total} ${total === 1 ? 'member' : 'members'} found. Check who it is first.`;
 };
 
 const CustomCheckInSearch = ({
-  members,
+  search,
   query,
+  today,
+  isPending,
   onQueryChange,
   onCheckIn,
   onShowExpired,
 }: CustomCheckInSearchProps) => {
-  const matches = findMembers(members, query);
+  const typed = query.trim();
+  const isSettled = typed.length >= MIN_QUERY_LENGTH && typed === search.query;
+  const matches = isSettled ? search.members.map(fromMember) : [];
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const onlyMatch = matches?.length === 1 ? matches[0] : undefined;
+    const onlyMatch = matches.length === 1 ? matches[0] : undefined;
 
-    if (onlyMatch) onCheckIn(onlyMatch);
+    if (onlyMatch && !isPending) onCheckIn(onlyMatch);
   };
 
   return (
@@ -71,6 +66,7 @@ const CustomCheckInSearch = ({
             id="check-in-search"
             type="search"
             autoComplete="off"
+            maxLength={200}
             aria-describedby="check-in-search-hint"
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
@@ -79,9 +75,9 @@ const CustomCheckInSearch = ({
         </div>
       </form>
       <p id="check-in-search-hint" role="status" className="text-sm text-muted-foreground">
-        {getHint(matches)}
+        {getHint(typed, search)}
       </p>
-      {matches?.length === 0 && (
+      {isSettled && matches.length === 0 && (
         <CustomEmptyState
           icon={UserSearch}
           title="Nobody matches that search"
@@ -93,19 +89,19 @@ const CustomCheckInSearch = ({
           }
         />
       )}
-      {matches && matches.length > 0 && (
+      {matches.length > 0 && (
         <ul>
           {matches.map((member) => {
-            const copy = getMembershipCopy(member.end_date, 'row');
-            const isExpired = copy.tone === 'expired';
+            const { tone, label } = getMembershipCopy(member.membership, 'row', today);
+            const isExpired = tone === 'expired';
 
             return (
               <CustomCheckInPerson
                 key={member.id}
                 name={member.name}
-                detail={`${member.account_number}, ${member.package_name}`}
-                tone={copy.tone}
-                status={copy.label}
+                detail={member.detail}
+                tone={tone}
+                status={label}
                 onOpen={isExpired ? () => onShowExpired(member) : undefined}
               >
                 {isExpired ? (
@@ -113,7 +109,9 @@ const CustomCheckInSearch = ({
                     <Link href={`/members/${member.id}/renew`}>Renew</Link>
                   </Button>
                 ) : (
-                  <Button onClick={() => onCheckIn(member)}>Check in</Button>
+                  <Button disabled={isPending} onClick={() => onCheckIn(member)}>
+                    Check in
+                  </Button>
                 )}
               </CustomCheckInPerson>
             );

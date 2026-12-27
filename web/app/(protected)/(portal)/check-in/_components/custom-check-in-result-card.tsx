@@ -5,7 +5,6 @@ import { CircleCheck, CircleX, TriangleAlert } from 'lucide-react';
 import CustomStatusBadge, { type StatusTone } from '@/components/custom/custom-status-badge';
 import { getInitials } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import type { CheckInMember } from '@/types/check-in';
 
 const OUTCOMES = {
   done: { icon: CircleCheck, className: 'text-active' },
@@ -16,8 +15,8 @@ const OUTCOMES = {
 type CustomCheckInResultCardProps = {
   outcome: keyof typeof OUTCOMES;
   title: string;
-  member: CheckInMember;
-  status: { tone: StatusTone; label: string };
+  person: { name: string; detail: string; href?: string };
+  status?: { tone: StatusTone; label: string };
   message: string;
   children: ReactNode;
 };
@@ -25,7 +24,7 @@ type CustomCheckInResultCardProps = {
 const CustomCheckInResultCard = ({
   outcome,
   title,
-  member,
+  person: { name, detail, href },
   status,
   message,
   children,
@@ -46,24 +45,28 @@ const CustomCheckInResultCard = ({
             aria-hidden="true"
             className="flex size-24 shrink-0 items-center justify-center rounded-xl bg-foreground/5 text-3xl font-semibold"
           >
-            {getInitials(member.name)}
+            {getInitials(name)}
           </div>
           <div className="flex min-w-0 flex-col items-start gap-1">
-            <Link
-              href={`/members/${member.id}`}
-              className="max-w-full rounded-lg text-2xl font-semibold tracking-tight wrap-break-word underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              {member.name}
-            </Link>
-            <p className="text-sm text-muted-foreground">
-              {member.account_number}, {member.package_name}
-            </p>
-            <CustomStatusBadge
-              tone={status.tone}
-              label={status.label}
-              appearance="plain"
-              className="shrink justify-start font-medium"
-            />
+            {href ? (
+              <Link
+                href={href}
+                className="max-w-full rounded-lg text-2xl font-semibold tracking-tight wrap-break-word underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                {name}
+              </Link>
+            ) : (
+              <p className="max-w-full text-2xl font-semibold tracking-tight wrap-break-word">{name}</p>
+            )}
+            <p className="text-sm text-muted-foreground">{detail}</p>
+            {status && (
+              <CustomStatusBadge
+                tone={status.tone}
+                label={status.label}
+                appearance="plain"
+                className="shrink justify-start font-medium"
+              />
+            )}
           </div>
         </div>
         <p className="text-sm text-muted-foreground">{message}</p>

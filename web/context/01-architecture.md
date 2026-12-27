@@ -26,7 +26,7 @@ see [AGENTS.md](../../AGENTS.md).
 | Visit code | `/attend` keeps it in an `HttpOnly` cookie, deleted at check-out; no name, email or number | FR-14 |
 | PIN | `/sign-in/pin` renews the access of anyone with a PIN, already signed in on this device. Without a refresh cookie it redirects to `/sign-in` | FR-2 |
 | Onboarding | The sign-in action and the portal layout send an account without a PIN to `/onboarding?step=`; after sign-in it ends at the page asked for. The PIN can't be skipped, the other steps can | FR-31 |
-| Live updates | `router.refresh()` on a timer: `/attend` while waiting, `/check-in` | FR-14, FR-16 |
+| Live updates | Server-sent events (SSE): `/attend` while waiting, `/check-in`. A `route.ts` beside the page passes the API's stream on, because the browser never calls the API. `useLiveRefresh` listens and calls `router.refresh()` | Owner's decision. FR-14, FR-16 |
 | Speed | `/attend` ships minimal client code: 2 seconds on mobile data | Non-functional |
 | Camera | `Permissions-Policy: camera=(self)`, for `/scan` | FR-15 |
 | Install | `app/manifest.ts` and icons. A service worker only for phone alerts; no offline | FR-23 |
@@ -49,6 +49,7 @@ _To be defined._
 | Validation | zod — the only validator |
 | Client state | zustand, for UI state only |
 | Toasts | sonner |
+| QR codes | `qrcode.react`, `QRCodeSVG` only: a maintained encoder instead of our own |
 | Fonts | `next/font` |
 | Lint | ESLint with the Next.js presets |
 
@@ -120,7 +121,7 @@ Write   form ─▶ actions/ ────────────┘
 | Read for a screen | Server Component → `data/` | Never from the browser |
 | Write from a screen | Server Action → `data/` | Then `revalidatePath` / `updateTag` |
 | Search, filter, sort, page | The URL → Server Component | The API filters and pages; the app passes the parameters on |
-| Refresh by itself | `router.refresh()` on a timer | The Server Component reads again |
+| Refresh by itself | `useLiveRefresh('/check-in/events')` | An event has no data: it calls `router.refresh()` and the Server Component reads again. The screen renders from its props, never from a `useState` copy |
 | Call the API | `apiFetch()` only | `import 'server-only'`, a timeout, and the response parsed with zod |
 | Validate input | `actions/` | The same zod schema the form uses. The API validates again and has the last word |
 | Decide what a user may do | The API | The app hides what the role can't use, for clarity only. It never decides alone |
@@ -134,7 +135,7 @@ decimal string with its currency, never added up as a floating-point number. A r
 fails its schema is an error, not a warning.
 
 **No API of our own.** A `route.ts` is added only when an outside service must call this app,
-or for a file download. It verifies the caller and calls `data/` like everything else.
+for a file download, or to pass on a live-update stream. It verifies the caller and calls `data/` like everything else.
 
 ## 6. Sign-In and Tokens
 

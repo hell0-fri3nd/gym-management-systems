@@ -2,14 +2,17 @@ import { ReceiptText } from 'lucide-react';
 
 import CustomEmptyState from '@/components/custom/custom-empty-state';
 import CustomStatusBadge from '@/components/custom/custom-status-badge';
-import { formatDate, formatPeso } from '@/lib/format';
-import type { MemberPayment } from '@/types/member';
+import { formatGymTime, toGymDate } from '@/lib/clock';
+import { formatPeso } from '@/lib/format';
+import type { MemberPayment, MemberPaymentPage } from '@/types/member';
 
+import CustomRecordPagination from '../../_components/custom-record-pagination';
 import CustomRecordTable from '../../_components/custom-record-table';
-import { formatGymTime, getGymDate } from '../../_lib/format-visit';
+import { formatDateWithYear } from '../../_lib/format-date';
 
 type CustomMemberPaymentsProps = {
-  payments: MemberPayment[];
+  list: MemberPaymentPage;
+  getHref: (page: number) => string;
 };
 
 const COLUMNS = [
@@ -22,11 +25,13 @@ const COLUMNS = [
 
 const METHOD_LABELS = { cash: 'Cash', gcash: 'GCash' } as const satisfies Record<MemberPayment['method'], string>;
 
-const formatPaidAt = (paidAt: string) =>
-  `${formatDate(getGymDate(paidAt), { month: 'short', day: 'numeric', year: 'numeric' })}, ${formatGymTime(paidAt)}`;
+const formatPaidAt = (paidAt: string) => `${formatDateWithYear(toGymDate(paidAt))}, ${formatGymTime(paidAt)}`;
 
-const CustomMemberPayments = ({ payments }: CustomMemberPaymentsProps) => {
-  if (payments.length === 0) {
+const describeCancellation = ({ cancelled_by_name: name, cancel_reason: reason }: MemberPayment) =>
+  `Cancelled${name ? ` by ${name}` : ''}${reason ? `: ${reason}` : ''}`;
+
+const CustomMemberPayments = ({ list, getHref }: CustomMemberPaymentsProps) => {
+  if (list.items.length === 0) {
     return <CustomEmptyState icon={ReceiptText} title="No payments yet" hint="Payments show up here once recorded." />;
   }
 
@@ -35,17 +40,17 @@ const CustomMemberPayments = ({ payments }: CustomMemberPaymentsProps) => {
       <CustomRecordTable
         label="Payments"
         columns={COLUMNS}
-        rows={payments.map((payment) => ({
+        rows={list.items.map((payment) => ({
           id: payment.id,
           cells: {
-            date: <span className="tabular-nums">{formatPaidAt(payment.paid_at)}</span>,
+            date: <span className="tabular-nums">{formatPaidAt(payment.created_at)}</span>,
             item: (
               <div className="flex flex-col items-end gap-1 lg:items-start">
-                {payment.item}
-                {payment.cancelled_by && (
+                {payment.item_name}
+                {payment.cancelled_at && (
                   <CustomStatusBadge
                     tone="expired"
-                    label={`Cancelled by ${payment.cancelled_by}: ${payment.cancel_reason}`}
+                    label={describeCancellation(payment)}
                     appearance="plain"
                     className="shrink justify-start text-left"
                   />
@@ -53,8 +58,8 @@ const CustomMemberPayments = ({ payments }: CustomMemberPaymentsProps) => {
               </div>
             ),
             method: METHOD_LABELS[payment.method],
-            received_by: payment.received_by,
-            amount: payment.cancelled_by ? (
+            received_by: payment.received_by_name ?? '—',
+            amount: payment.cancelled_at ? (
               <del className="text-muted-foreground tabular-nums">{formatPeso(payment.amount)}</del>
             ) : (
               <span className="tabular-nums">{formatPeso(payment.amount)}</span>
@@ -65,6 +70,7 @@ const CustomMemberPayments = ({ payments }: CustomMemberPaymentsProps) => {
       <p className="text-sm text-muted-foreground">
         Cancelled payments stay on the record with who cancelled them and why.
       </p>
+      <CustomRecordPagination list={list} getHref={getHref} />
     </section>
   );
 };

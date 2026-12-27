@@ -1,7 +1,7 @@
 'use client';
 
 import { startTransition, useActionState } from 'react';
-import { toast } from 'sonner';
+import Link from 'next/link';
 
 import { signIn } from '@/actions/auth';
 import CustomField from '@/components/custom/custom-field';
@@ -10,6 +10,7 @@ import CustomPasswordInput from '@/components/custom/custom-password-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useZodForm } from '@/hooks/use-zod-form';
+import { FORGOT_PASSWORD_PATH } from '@/lib/sign-in-paths';
 import { signInSchema } from '@/types/account';
 
 type CustomSignInFormProps = {
@@ -27,11 +28,6 @@ const CustomSignInForm = ({ returnPath }: CustomSignInFormProps) => {
     startTransition(() => signInAction(formData));
   };
 
-  const handleForgotPassword = () =>
-    toast.info('Ask the front desk to reset your password', {
-      description: 'Resetting it here is not ready yet.',
-    });
-
   return (
     <form noValidate action={signInAction} onSubmit={handleSubmit(handleValid)} className="flex flex-col gap-6">
       <input type="hidden" name="next" value={returnPath} />
@@ -47,13 +43,13 @@ const CustomSignInForm = ({ returnPath }: CustomSignInFormProps) => {
         label="Password"
         error={errors.password ?? serverErrors?.password}
         action={
-          <button
-            type="button"
-            onClick={handleForgotPassword}
-            className="min-h-6 rounded-sm text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+          <Link
+            href={FORGOT_PASSWORD_PATH}
+            prefetch={false}
+            className="flex min-h-6 items-center rounded-sm text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
           >
             Forgot password?
-          </button>
+          </Link>
         }
       >
         <CustomPasswordInput {...getInputProps('password')} autoComplete="current-password" />

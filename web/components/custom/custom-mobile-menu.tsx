@@ -34,8 +34,8 @@ const CustomMobileMenu = ({ roles, onNavigate }: CustomMobileMenuProps) => {
         <nav aria-label="Your pages" className="flex flex-col gap-6">
           {getNavGroups(roles).map((group) => (
             <section key={group.label} className="flex flex-col gap-2">
-              <h3 className="text-sm font-medium text-muted-foreground">{group.label}</h3>
-              <ul className="grid grid-cols-2 gap-2">
+              {!group.isLabelHidden && <h3 className="text-sm font-medium text-muted-foreground">{group.label}</h3>}
+              <ul aria-label={group.label} className="grid grid-cols-2 gap-2">
                 {group.items.map((item) => (
                   <li key={getItemHref(item)}>
                     <CustomMenuTile

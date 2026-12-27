@@ -1,140 +1,126 @@
-import { useState } from 'react';
+import { useState, useTransition } from 'react';
+import { unstable_rethrow } from 'next/navigation';
 import { toast } from 'sonner';
 
+import { checkInMember, checkInWaiting, checkInWalkIn, checkInWithDayPass, checkOutVisit, undoVisit } from '@/actions/visit';
 import { formatPeso } from '@/lib/format';
-import { SAMPLE_USERS } from '@/lib/navigation';
-import type { CheckInMember, CheckInOverview, DoneVisit, WaitingVisit, WalkInVisit } from '@/types/check-in';
-import type { PaymentMethod } from '@/types/payment-method';
+import type { ActionFailure, ActionResult } from '@/types/action';
+import type { DayPassEntry, DayPassSale, DeskVisit, WalkInInput } from '@/types/check-in';
 
-import { formatStay, SAMPLE_NOW } from './check-in-format';
+import { formatStay } from './check-in-format';
 import {
-  addMemberCheckIn,
-  addWalkIn,
-  checkOutWalkIn,
-  createCheckInState,
-  getBlockedResult,
-  type MemberResult,
-  type MismatchVisit,
-  removeWaiting,
-  restoreWaiting,
-  undoCheckOut,
-  undoMemberCheckIn,
-  type WalkInResult,
-} from './check-in-state';
+  type CheckInResult,
+  type DayPassRequest,
+  type DeskMember,
+  findBlockingResult,
+  fromVisit,
+  METHOD_WORDS,
+} from './check-in-result';
 
-export type DayPassGuest = {
-  name: string;
-  contactNumber: string;
-  person: DoneVisit['person'];
+const NO_ANSWER: ActionFailure = { ok: false, error: 'No answer. Check your connection, then try again.' };
+
+const showFailure = (title: string, { error }: ActionFailure) =>
+  toast.error(title, { description: error, duration: Infinity });
+
+const showEntry = ({ visit, pass }: DayPassEntry) => {
+  if (!pass) {
+    toast.success(`${visit.name} checked in`, { description: 'The membership covers this visit. Nothing was charged.' });
+    return;
+  }
+
+  const paid = `${formatPeso(pass.amount)} ${METHOD_WORDS[pass.method]} from ${visit.name}`;
+
+  toast.success(pass.is_new ? 'Payment recorded' : `${visit.name} checked in`, {
+    description: pass.is_new ? `${paid}.` : `${paid} was already recorded. Nothing more was charged.`,
+  });
 };
 
-export const METHOD_WORDS = { cash: 'cash', gcash: 'GCash' } as const satisfies Record<PaymentMethod, string>;
-
-export const useCheckIn = (overview: CheckInOverview) => {
-  const [state, setState] = useState(() => createCheckInState(overview));
-  const staffName = SAMPLE_USERS.staff.name;
-
-  const showResult = (result: MemberResult | null) => setState((current) => ({ ...current, result }));
-
-  const checkIn = (member: CheckInMember, waiting: WaitingVisit | null = null) => {
-    const visit: DoneVisit = {
-      id: `${member.id}-in-${state.checkedInCount}`,
-      name: member.name,
-      person: 'member',
-      direction: 'in',
-      occurred_at: SAMPLE_NOW,
-      source: 'staff',
-      handled_by: staffName,
-      checked_in_at: SAMPLE_NOW,
-      membership_end_date: member.end_date,
-    };
-
-    setState((current) => addMemberCheckIn(current, member, visit, waiting));
-  };
-
-  const tryCheckIn = (member: CheckInMember) => {
-    const blocked = getBlockedResult(member);
-
-    if (blocked) {
-      showResult(blocked);
-      return;
-    }
-
-    checkIn(member);
-  };
-
-  const undoCheckIn = (result: Extract<MemberResult, { type: 'checked_in' }>) => {
-    setState((current) => undoMemberCheckIn(current, result));
-    toast.success('Check-in undone', { description: `${result.member.name} is not checked in.` });
-  };
-
-  const refuseMismatch = (waiting: MismatchVisit) => {
-    setState((current) => ({ ...removeWaiting(current, waiting.id), result: null }));
-    toast.success(`${waiting.name} not checked in`, {
-      description: 'Removed from the waiting list.',
-      duration: Infinity,
-      action: { label: 'Undo', onClick: () => setState((current) => restoreWaiting(current, waiting)) },
-    });
-  };
-
-  const recordDayPass = (guest: DayPassGuest, method: PaymentMethod, hasPanel: boolean) => {
-    const id = `${guest.contactNumber}-in-${state.checkedInCount}`;
-    const walkIn: WalkInVisit = {
-      id,
-      name: guest.name,
-      contact_number: guest.contactNumber,
-      checked_in_at: SAMPLE_NOW,
-      checked_out_at: null,
-    };
-    const visit: DoneVisit = {
-      id,
-      name: guest.name,
-      person: guest.person,
-      direction: 'in',
-      occurred_at: SAMPLE_NOW,
-      source: 'staff',
-      handled_by: staffName,
-      checked_in_at: SAMPLE_NOW,
-      membership_end_date: null,
-    };
-    const result: WalkInResult | null = hasPanel
-      ? { type: 'walk_in', name: guest.name, checkedInAt: SAMPLE_NOW, method, receivedBy: staffName }
-      : null;
-
-    setState((current) => addWalkIn(current, walkIn, visit, result));
-    toast.success('Payment recorded', {
-      description: `${formatPeso(overview.day_pass_price)} ${METHOD_WORDS[method]} from ${guest.name}.`,
-    });
-  };
-
-  const checkOut = (walkInId: string) => {
-    const walkIn = state.walkIns.find(({ id, checked_out_at }) => id === walkInId && !checked_out_at);
-
-    if (!walkIn) return;
-
-    const waiting = state.waiting.find((item) => item.kind === 'guest_out' && item.walk_in_id === walkInId);
-    const visit: DoneVisit = {
-      id: `${walkInId}-out`,
-      name: walkIn.name,
-      person: 'guest',
-      direction: 'out',
-      occurred_at: SAMPLE_NOW,
-      source: 'staff',
-      handled_by: staffName,
-      checked_in_at: walkIn.checked_in_at,
-      membership_end_date: null,
-    };
-
-    setState((current) => checkOutWalkIn(current, walkInId, visit, waiting));
-    toast.success(`${walkIn.name} checked out`, {
-      description: `Stayed ${formatStay(walkIn.checked_in_at, SAMPLE_NOW)}.`,
-      duration: Infinity,
-      action: {
-        label: 'Undo',
-        onClick: () => setState((current) => undoCheckOut(current, walkInId, visit, waiting)),
-      },
-    });
-  };
-
-  return { state, showResult, checkIn, tryCheckIn, undoCheckIn, refuseMismatch, recordDayPass, checkOut };
+const send = async <Data>(action: () => Promise<ActionResult<Data>>): Promise<ActionResult<Data>> => {
+  try {
+    return await action();
+  } catch (error) {
+    unstable_rethrow(error);
+    return NO_ANSWER;
+  }
 };
+
+export const useCheckIn = (done: DeskVisit[]) => {
+  const [result, setResult] = useState<CheckInResult | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  const enter = (member: DeskMember, visitId: string | null) =>
+    startTransition(async () => {
+      const answer = await send(() =>
+        visitId ? checkInWaiting({ visit_id: visitId, member_user_id: member.id }) : checkInMember(member.id),
+      );
+
+      if (!answer.ok) return void showFailure(`${member.name} is not checked in`, answer);
+      if (answer.data.outcome === 'membership_ended') return setResult({ type: 'expired', member, visitId });
+
+      const { visit } = answer.data;
+      const { membership } = visit.person ? fromVisit(visit.person, visit) : member;
+
+      setResult({ type: 'checked_in', member: { ...member, membership, is_membership_known: true }, visit });
+    });
+
+  const tryCheckIn = (member: DeskMember) => {
+    const blocked = findBlockingResult(member, done);
+
+    if (blocked) return setResult(blocked);
+
+    enter(member, null);
+  };
+
+  const payDayPass = async ({ target }: DayPassRequest, sale: DayPassSale | null) => {
+    const answer = await send(() => checkInWithDayPass({ target, sale }));
+
+    if (!answer.ok) return answer;
+
+    setResult(null);
+    showEntry(answer.data);
+    return null;
+  };
+
+  const enterPaid = (request: DayPassRequest) =>
+    startTransition(async () => {
+      const failure = await payDayPass(request, null);
+
+      if (failure) showFailure(`${request.name} is not checked in`, failure);
+    });
+
+  const registerWalkIn = async (input: WalkInInput) => {
+    const answer = await send(() => checkInWalkIn(input));
+
+    if (!answer.ok) return answer;
+
+    setResult({ type: 'walk_in', entry: answer.data });
+    showEntry(answer.data);
+    return null;
+  };
+
+  const checkOut = (visitId: string, name: string) =>
+    startTransition(async () => {
+      const answer = await send(() => checkOutVisit(visitId));
+
+      if (!answer.ok) return void showFailure(`${name} is not checked out`, answer);
+
+      const { checked_in_at: from, checked_out_at: to } = answer.data;
+
+      setResult(null);
+      toast.success(`${name} checked out`, { description: from && to ? `Stayed ${formatStay(from, to)}.` : undefined });
+    });
+
+  const undo = (visitId: string, title: string, description: string) =>
+    startTransition(async () => {
+      const answer = await send(() => undoVisit(visitId));
+
+      if (!answer.ok) return void showFailure('Nothing was changed', answer);
+
+      setResult(null);
+      toast.success(title, { description });
+    });
+
+  return { result, isPending, setResult, enter, tryCheckIn, payDayPass, enterPaid, registerWalkIn, checkOut, undo };
+};
+
+export type CheckInDesk = ReturnType<typeof useCheckIn>;

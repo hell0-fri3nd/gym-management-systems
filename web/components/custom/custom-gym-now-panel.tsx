@@ -3,21 +3,19 @@
 import { useSyncExternalStore } from 'react';
 
 import CustomBarChart from '@/components/custom/custom-bar-chart';
+import { formatClock, formatHour } from '@/lib/gym-hours';
+import { createGymNowBars, describeGymNow, GYM_NOW_MAX_LEVEL } from '@/lib/gym-now';
 import { cn } from '@/lib/utils';
-import type { GymNow } from '@/types/account';
+import type { GymStatus, WeekdayPeak } from '@/types/gym-status';
 
 type CustomGymNowPanelProps = {
-  gym: GymNow;
+  status: GymStatus | null;
+  peak: WeekdayPeak | null;
   className?: string;
 };
 
 const CLOCK_INTERVAL_MS = 1000;
-
-const BUSY_LEVELS = [
-  { min: 70, title: 'Busy right now' },
-  { min: 35, title: 'Fairly busy right now' },
-  { min: 0, title: 'Quiet right now' },
-] as const;
+const AXIS_STEP = 4;
 
 const manilaClock = new Intl.DateTimeFormat('en-US', {
   timeZone: 'Asia/Manila',
@@ -36,35 +34,20 @@ const getClock = () => manilaClock.format(new Date());
 
 const getServerClock = () => null;
 
-const toTwelveHour = (hour: number) => hour % 12 || 12;
-
-const formatHour = (hour: number) => `${toTwelveHour(hour)} ${hour < 12 ? 'AM' : 'PM'}`;
-
-const describeGym = (gym: GymNow, hour: number | null) => {
-  if (hour === null) return { title: 'The gym right now', hours: `The gym opens at ${formatHour(gym.opens_hour)}.` };
-
-  if (hour < gym.opens_hour || hour >= gym.closes_hour) {
-    return { title: 'Closed right now', hours: `The gym opens at ${formatHour(gym.opens_hour)}.` };
-  }
-
-  const level = gym.hours.find((item) => item.hour === hour)?.level ?? 0;
-  const title = BUSY_LEVELS.find((item) => level >= item.min)?.title ?? 'Open right now';
-
-  return { title, hours: `The gym closes at ${formatHour(gym.closes_hour)}.` };
-};
-
-const CustomGymNowPanel = ({ gym, className }: CustomGymNowPanelProps) => {
+const CustomGymNowPanel = ({ status, peak, className }: CustomGymNowPanelProps) => {
   const clock = useSyncExternalStore(subscribeToClock, getClock, getServerClock);
-  const hour = clock === null ? null : Number(clock.slice(0, 2));
-  const time = hour === null ? '' : `${toTwelveHour(hour)}:${clock?.slice(3)} ${hour < 12 ? 'AM' : 'PM'}`;
-  const { title, hours } = describeGym(gym, hour);
-  const peak = `It usually fills up from ${toTwelveHour(gym.peak_start_hour)} to ${formatHour(gym.peak_end_hour)}.`;
-  const points = gym.hours.map((item) => ({
-    label: formatHour(item.hour),
-    value: item.level,
-    isHighlighted: item.hour === hour,
+  const { title, hours } = describeGymNow(status, clock);
+  const busiestHour = peak?.busiest_hour ?? null;
+  const bars = createGymNowBars(status, peak);
+  const hasToday = bars.some(({ isToday }) => isToday);
+  const emptyLegend = busiestHour === null ? 'No check-ins yet today' : 'Usual for today';
+  const legend = hasToday ? 'Checked in today' : emptyLegend;
+  const summary = busiestHour === null ? '' : `It is usually busiest at ${formatHour(busiestHour)} today.`;
+  const points = bars.map((bar) => ({
+    label: formatHour(bar.hour),
+    value: bar.level,
+    isHighlighted: bar.isToday,
   }));
-  const axisHours = gym.hours.filter((_, index) => index % 4 === 0);
 
   return (
     <section
@@ -76,26 +59,35 @@ const CustomGymNowPanel = ({ gym, className }: CustomGymNowPanelProps) => {
     >
       <p className="col-span-full flex items-center gap-2 text-xs text-muted-foreground tabular-nums md:col-span-1 md:text-sm lg:self-start">
         <span aria-hidden="true" className="size-1.5 rounded-full bg-active" />
-        {time ? `Live, ${time}` : 'Live'}
+        {clock ? `Live, ${formatClock(clock)}` : 'Live'}
       </p>
       <h2 className="text-xl font-semibold tracking-tight md:mt-2 md:text-3xl lg:mt-0 lg:text-5xl">{title}</h2>
       <p className="hidden max-w-sm text-sm text-muted-foreground md:mt-3 md:block md:self-start">
-        {hours} {peak}
+        {hours} {summary}
       </p>
-      <div className="col-span-full row-start-3 mt-4 flex min-w-0 flex-col gap-3 md:col-span-1 md:col-start-2 md:row-span-4 md:row-start-1 md:mt-0 lg:col-start-1 lg:row-span-1 lg:row-start-4 lg:mt-8">
-        <CustomBarChart points={points} summary={`How busy the gym usually is, by hour. ${peak}`} className="h-14 md:h-42 lg:h-33" />
-        <div aria-hidden="true" className="hidden justify-between text-xs text-muted-foreground md:flex">
-          {axisHours.map((item) => (
-            <span key={item.hour}>{formatHour(item.hour)}</span>
-          ))}
-        </div>
-      </div>
-      <p className="col-start-2 row-start-2 flex items-center gap-2 text-xs text-muted-foreground md:col-start-1 md:row-start-4 lg:row-start-5 lg:self-end">
-        <span aria-hidden="true" className="size-2 rounded-xs bg-chart-1" />
-        <span>
-          This hour<span className="hidden lg:inline">. Sample data.</span>
-        </span>
-      </p>
+      {bars.length > 0 && (
+        <>
+          <div className="col-span-full row-start-3 mt-4 flex min-w-0 flex-col gap-3 md:col-span-1 md:col-start-2 md:row-span-4 md:row-start-1 md:mt-0 lg:col-start-1 lg:row-span-1 lg:row-start-4 lg:mt-8">
+            <CustomBarChart
+              points={points}
+              summary={`How busy the gym is, by hour. ${legend}. ${summary}`}
+              maxValue={GYM_NOW_MAX_LEVEL}
+              className="h-14 md:h-42 lg:h-33"
+            />
+            <div aria-hidden="true" className="hidden text-xs text-muted-foreground md:flex">
+              {bars.map(({ hour }, index) => (
+                <span key={hour} className="w-0 flex-1 whitespace-nowrap">
+                  {index % AXIS_STEP === 0 && formatHour(hour)}
+                </span>
+              ))}
+            </div>
+          </div>
+          <p className="col-start-2 row-start-2 flex items-center gap-2 text-xs text-muted-foreground md:col-start-1 md:row-start-4 lg:row-start-5 lg:self-end">
+            <span aria-hidden="true" className={cn('size-2 rounded-xs', hasToday ? 'bg-chart-1' : 'bg-chart-2')} />
+            {legend}
+          </p>
+        </>
+      )}
     </section>
   );
 };

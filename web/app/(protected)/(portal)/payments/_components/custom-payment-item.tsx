@@ -7,11 +7,11 @@ type CustomPaymentItemProps = {
 
 const CustomPaymentItem = ({ payment }: CustomPaymentItemProps) => (
   <div className="flex min-w-0 flex-col items-end gap-1 lg:items-start">
-    <span>{payment.item}</span>
-    {payment.cancellation && (
+    <span>{payment.item_name}</span>
+    {payment.cancelled_at && (
       <CustomStatusBadge
         tone="expired"
-        label={`Cancelled by ${payment.cancellation.cancelled_by}: ${payment.cancellation.reason}`}
+        label={`Cancelled by ${payment.cancelled_by_name ?? 'an Admin'}: ${payment.cancel_reason ?? ''}`}
         appearance="plain"
         className="max-w-full min-w-0 shrink justify-start wrap-anywhere"
       />

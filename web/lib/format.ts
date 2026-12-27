@@ -1,5 +1,3 @@
-export const SAMPLE_TODAY = '2026-12-26';
-
 export const getInitials = (name: string): string => {
   const words = name.trim().split(/\s+/);
   const first = words.at(0) ?? '';
@@ -9,10 +7,12 @@ export const getInitials = (name: string): string => {
 };
 
 export const formatPeso = (amount: string): string => {
-  const [whole = '0', cents = '00'] = amount.split('.');
+  // The API sends 4 decimals
+  const [whole = '0', decimals = ''] = amount.split('.');
+  const cents = decimals.slice(0, 2).padEnd(2, '0');
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
-  return Number(cents) === 0 ? `₱${grouped}` : `₱${grouped}.${cents.padEnd(2, '0')}`;
+  return Number(cents) === 0 ? `₱${grouped}` : `₱${grouped}.${cents}`;
 };
 
 export const formatDate = (date: string, options: Intl.DateTimeFormatOptions): string =>

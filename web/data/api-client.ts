@@ -11,6 +11,7 @@ type ApiRequest<Output> = {
   schema: z.ZodType<Output>;
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: Record<string, unknown>;
+  headers?: Record<string, string>;
   isPublic?: boolean;
   timeoutMs?: number;
 };
@@ -18,9 +19,13 @@ type ApiRequest<Output> = {
 const DEFAULT_TIMEOUT_MS = 10_000;
 const NO_CONTENT = 204;
 
-const createHeaders = async (isPublic: boolean, hasBody: boolean) => {
+const createHeaders = async (isPublic: boolean, hasBody: boolean, extraHeaders: Record<string, string> = {}) => {
   const [requestHeaders, cookieStore] = await Promise.all([headers(), cookies()]);
-  const apiHeaders = new Headers({ Accept: 'application/json', 'X-Request-ID': crypto.randomUUID() });
+  const apiHeaders = new Headers({
+    ...extraHeaders,
+    Accept: 'application/json',
+    'X-Request-ID': crypto.randomUUID(),
+  });
   const clientAddress = requestHeaders.get('x-forwarded-for');
   const userAgent = requestHeaders.get('user-agent');
 
@@ -58,11 +63,18 @@ const parseJson = (text: string): unknown => {
 
 export const apiFetch = async <Output>(
   path: `/${string}`,
-  { schema, method = 'GET', body, isPublic = false, timeoutMs = DEFAULT_TIMEOUT_MS }: ApiRequest<Output>,
+  {
+    schema,
+    method = 'GET',
+    body,
+    headers: extraHeaders,
+    isPublic = false,
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+  }: ApiRequest<Output>,
 ): Promise<Output> => {
   const { status, isOk, text } = await send(`${getEnv().API_URL}/api/v1${path}`, {
     method,
-    headers: await createHeaders(isPublic, body !== undefined),
+    headers: await createHeaders(isPublic, body !== undefined, extraHeaders),
     body: body && JSON.stringify(body),
     cache: 'no-store',
     redirect: 'error',
@@ -79,4 +91,55 @@ export const apiFetch = async <Output>(
   }
 
   return result.data;
+};
+
+type ApiStreamRequest = {
+  signal: AbortSignal;
+  isPublic?: boolean;
+  extraHeaders?: Record<string, string>;
+};
+
+const STREAM_HEADERS = {
+  'Content-Type': 'text/event-stream; charset=utf-8',
+  'Cache-Control': 'no-store, no-transform',
+  'X-Accel-Buffering': 'no',
+};
+
+export const apiStream = async (
+  path: `/${string}`,
+  { signal, isPublic = false, extraHeaders = {} }: ApiStreamRequest,
+): Promise<Response> => {
+  try {
+    const headers = await createHeaders(isPublic, false);
+
+    headers.set('Accept', 'text/event-stream');
+    Object.entries(extraHeaders).forEach(([name, value]) => headers.set(name, value));
+
+    const { ok: isOk, status, body } = await fetch(`${getEnv().API_URL}/api/v1${path}`, {
+      headers,
+      cache: 'no-store',
+      redirect: 'error',
+      signal,
+    });
+
+    if (isOk) return new Response(body, { headers: STREAM_HEADERS });
+
+    await body?.cancel();
+    return new Response(null, { status });
+  } catch (error) {
+    return new Response(null, { status: error instanceof UnauthorizedError ? 401 : 503 });
+  }
+};
+
+export const apiDownload = async (path: `/${string}`, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<string> => {
+  const { status, isOk, text } = await send(`${getEnv().API_URL}/api/v1${path}`, {
+    headers: await createHeaders(false, false),
+    cache: 'no-store',
+    redirect: 'error',
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+
+  if (!isOk) throw createApiError(status, apiErrorBodySchema.safeParse(parseJson(text)).data?.error);
+
+  return text;
 };

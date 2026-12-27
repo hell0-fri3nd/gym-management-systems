@@ -3,9 +3,9 @@ import { Pencil } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatPhone } from '@/lib/format';
+import { formatRoles } from '@/lib/navigation';
 import type { StaffAccount } from '@/types/account';
 
-import { ROLE_DETAILS } from '../_lib/roles';
 import CustomAccountStatus from './custom-account-status';
 
 type CustomAccountTableProps = {
@@ -15,12 +15,15 @@ type CustomAccountTableProps = {
 
 const COLUMNS = ['Name', 'Role', 'Contact number', 'Signs in with', 'Last seen', 'Status'] as const;
 
-const describeSignIn = (account: StaffAccount) =>
-  account.has_pin ? 'Password and PIN' : 'Password';
+const describeSignIn = ({ has_password: hasPassword, has_pin: hasPin }: StaffAccount) => {
+  if (!hasPassword) return 'No password yet';
+
+  return hasPin ? 'Password and PIN' : 'Password';
+};
 
 const CustomAccountTable = ({ accounts, onEdit }: CustomAccountTableProps) => {
   const renderEdit = (account: StaffAccount) => (
-    <Button variant="secondary" size="sm" aria-label={`Edit ${account.full_name}`} onClick={() => onEdit(account)}>
+    <Button variant="secondary" size="sm" aria-label={`Edit ${account.name}`} onClick={() => onEdit(account)}>
       <Pencil aria-hidden="true" />
       Edit
     </Button>
@@ -45,8 +48,8 @@ const CustomAccountTable = ({ accounts, onEdit }: CustomAccountTableProps) => {
           <TableBody className="border-b">
             {accounts.map((account) => (
               <TableRow key={account.id}>
-                <TableCell className="py-3 pl-0 font-medium">{account.full_name}</TableCell>
-                <TableCell className="py-3">{ROLE_DETAILS[account.role].label}</TableCell>
+                <TableCell className="py-3 pl-0 font-medium">{account.name}</TableCell>
+                <TableCell className="py-3">{formatRoles(account.roles)}</TableCell>
                 <TableCell className="py-3 tabular-nums">{formatPhone(account.contact_number)}</TableCell>
                 <TableCell className="max-w-44 py-3 whitespace-normal">{describeSignIn(account)}</TableCell>
                 <TableCell className="py-3">{account.last_seen_label}</TableCell>
@@ -62,10 +65,10 @@ const CustomAccountTable = ({ accounts, onEdit }: CustomAccountTableProps) => {
       <ul className="flex flex-col divide-y border-b text-sm lg:hidden">
         {accounts.map((account) => (
           <li key={account.id} className="flex flex-col items-start gap-3 py-4">
-            <h2 className="font-medium">{account.full_name}</h2>
+            <h2 className="font-medium">{account.name}</h2>
             <dl className="grid w-full grid-cols-2 gap-x-4 gap-y-3">
               {[
-                { label: 'Role', value: ROLE_DETAILS[account.role].label },
+                { label: 'Role', value: formatRoles(account.roles) },
                 { label: 'Contact number', value: formatPhone(account.contact_number) },
                 { label: 'Signs in with', value: describeSignIn(account) },
                 { label: 'Last seen', value: account.last_seen_label },

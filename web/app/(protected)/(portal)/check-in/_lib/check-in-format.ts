@@ -1,51 +1,46 @@
 import type { StatusTone } from '@/components/custom/custom-status-badge';
-import { formatDate, formatPhone, formatShortDate, SAMPLE_TODAY } from '@/lib/format';
-import type { DoneVisit, WaitingVisit } from '@/types/check-in';
+import { formatGymTime } from '@/lib/clock';
+import { formatDate, formatPhone, formatShortDate } from '@/lib/format';
+import { formatMinutes, getMinutesBetween } from '@/lib/visit-length';
+import type { DeskVisit } from '@/types/check-in';
 
-export const SAMPLE_NOW = '2026-12-26T10:53:00Z';
-
-const MS_PER_MINUTE = 60_000;
 const MS_PER_DAY = 86_400_000;
-const EXPIRING_DAYS = 7;
 
-type StatusCopy = { tone: StatusTone; label: string };
+export type StatusCopy = { tone: StatusTone; label: string };
+
+export type MembershipDates = {
+  state: 'active' | 'expiring' | 'expired';
+  ends_on: string;
+};
 
 type MembershipDetail = 'row' | 'short' | 'full' | 'repeat';
 
-const TIME_FORMAT = new Intl.DateTimeFormat('en-US', {
-  hour: 'numeric',
-  minute: '2-digit',
-  timeZone: 'Asia/Manila',
-});
-
-export const formatTime = (time: string): string => TIME_FORMAT.format(new Date(time)).replace(/\s/g, ' ');
-
-export const formatStay = (from: string, to: string): string => {
-  const total = Math.round((Date.parse(to) - Date.parse(from)) / MS_PER_MINUTE);
-  const hours = Math.floor(total / 60);
-  const minutes = total % 60;
-
-  return hours > 0 ? `${hours} h ${minutes} min` : `${minutes} min`;
+type LabelRequest = {
+  endDate: string;
+  detail: MembershipDetail;
+  today: string;
 };
+
+const METHOD_SOURCES = { app: ' from the app', qr_form: ' from the form', staff: '' } as const satisfies Record<
+  DeskVisit['method'],
+  string
+>;
+
+export const formatStay = (from: string, to: string): string => formatMinutes(getMinutesBetween(from, to));
 
 export const formatPeople = (count: number): string => (count === 1 ? '1 person' : `${count} people`);
 
 export const maskPhone = (digits: string): string => formatPhone(digits).replace(/ \d{3} /, ' *** ');
 
-export const getMembershipTone = (endDate: string): 'active' | 'expiring' | 'expired' => {
-  if (endDate < SAMPLE_TODAY) return 'expired';
-
-  return getDaysLeft(endDate) <= EXPIRING_DAYS ? 'expiring' : 'active';
-};
-
-const getDaysLeft = (endDate: string) => Math.round((Date.parse(endDate) - Date.parse(SAMPLE_TODAY)) / MS_PER_DAY);
+const getDaysLeft = (endDate: string, today: string) =>
+  Math.round((Date.parse(endDate) - Date.parse(today)) / MS_PER_DAY);
 
 const formatDays = (days: number) => (days === 1 ? '1 day' : `${days} days`);
 
 const formatMonthDay = (date: string) => formatDate(date, { month: 'long', day: 'numeric' });
 
-const getExpiringLabel = (endDate: string, detail: MembershipDetail) => {
-  const daysLeft = getDaysLeft(endDate);
+const getExpiringLabel = ({ endDate, detail, today }: LabelRequest) => {
+  const daysLeft = getDaysLeft(endDate, today);
   const when = daysLeft === 0 ? 'today' : `in ${formatDays(daysLeft)}`;
 
   if (detail === 'repeat') return `Active, expires ${when}`;
@@ -54,75 +49,62 @@ const getExpiringLabel = (endDate: string, detail: MembershipDetail) => {
   return `Expires ${when}`;
 };
 
-const getActiveLabel = (endDate: string, detail: MembershipDetail) => {
+const getActiveLabel = ({ endDate, detail }: LabelRequest) => {
   if (detail === 'short') return `Active until ${formatShortDate(endDate)}`;
 
   return `Active until ${formatDate(endDate, { month: 'long', day: 'numeric', year: 'numeric' })}`;
 };
 
-const getExpiredLabel = (endDate: string, detail: MembershipDetail) => {
+const getExpiredLabel = ({ endDate, detail, today }: LabelRequest) => {
   if (detail === 'row') return `Expired on ${formatMonthDay(endDate)}`;
 
-  return `Expired ${formatDays(-getDaysLeft(endDate))} ago, on ${formatMonthDay(endDate)}`;
+  return `Expired ${formatDays(-getDaysLeft(endDate, today))} ago, on ${formatMonthDay(endDate)}`;
 };
 
 const MEMBERSHIP_LABELS = {
   active: getActiveLabel,
   expiring: getExpiringLabel,
   expired: getExpiredLabel,
-} as const satisfies Record<'active' | 'expiring' | 'expired', (endDate: string, detail: MembershipDetail) => string>;
+} as const satisfies Record<MembershipDates['state'], (request: LabelRequest) => string>;
 
-export const getMembershipCopy = (endDate: string, detail: MembershipDetail): StatusCopy => {
-  const tone = getMembershipTone(endDate);
+export const getMembershipCopy = (
+  membership: MembershipDates | null,
+  detail: MembershipDetail,
+  today: string,
+): StatusCopy => {
+  if (!membership) return { tone: 'expired', label: 'No membership' };
 
-  return { tone, label: MEMBERSHIP_LABELS[tone](endDate, detail) };
+  const { state, ends_on: endDate } = membership;
+
+  return { tone: state, label: MEMBERSHIP_LABELS[state]({ endDate, detail, today }) };
 };
 
-export const getWaitingCopy = (visit: WaitingVisit): StatusCopy & { detail: string } => {
-  const received = `Form, ${formatTime(visit.requested_at)}`;
+const getInsideStatus = ({ state, membership }: DeskVisit, today: string): StatusCopy => {
+  if (state === 'waiting_to_leave') return { tone: 'expiring', label: 'Waiting to check out' };
+  if (!membership || membership.state === 'expired') return { tone: 'active', label: 'Day pass paid' };
 
-  if (visit.kind === 'guest_in') {
-    return { detail: `Guest checking in. ${received}`, tone: 'expiring', label: 'Day pass not paid yet' };
-  }
+  return getMembershipCopy(membership, 'short', today);
+};
 
-  if (visit.kind === 'guest_out') {
+export const getDoneCopy = (visit: DeskVisit, today: string): StatusCopy & { detail: string } => {
+  const person = visit.person?.type === 'guest' ? 'Guest' : 'Member';
+  const checkedInAt = visit.checked_in_at ?? visit.requested_at;
+  const staffName = visit.handled_by?.name;
+
+  if (visit.checked_out_at) {
+    const handled = staffName ? `, handled by ${staffName}` : '';
+
     return {
-      detail: `Guest checking out. ${received}`,
-      tone: 'active',
-      label: `Day pass paid at ${formatTime(visit.day_pass_paid_at)}`,
+      detail: `${person}. Checked out ${formatGymTime(visit.checked_out_at)}${handled}`,
+      tone: 'neutral',
+      label: `Stayed ${formatStay(checkedInAt, visit.checked_out_at)}`,
     };
   }
 
-  if (visit.kind === 'name_mismatch') {
-    return {
-      detail: `Typed with ${visit.member.name}'s number. ${received}`,
-      tone: 'expired',
-      label: "Name doesn't match the account",
-    };
-  }
+  const source = staffName ? ` by ${staffName}` : METHOD_SOURCES[visit.method];
+  const detail = `${person}. Checked in ${formatGymTime(checkedInAt)}${source}`;
 
-  return { detail: `Member checking in. ${received}`, ...getMembershipCopy(visit.member.end_date, 'row') };
-};
+  if (visit.state === 'closed') return { detail, tone: 'neutral', label: 'No check-out' };
 
-const getHandledCopy = (visit: DoneVisit) => {
-  if (visit.handled_by) return ` by ${visit.handled_by}`;
-
-  return visit.direction === 'in' ? ` from the ${visit.source}` : '';
-};
-
-const getDoneStatus = (visit: DoneVisit): StatusCopy => {
-  if (visit.direction === 'out') {
-    return { tone: 'neutral', label: `Stayed ${formatStay(visit.checked_in_at, visit.occurred_at)}` };
-  }
-
-  if (!visit.membership_end_date) return { tone: 'active', label: 'Day pass paid' };
-
-  return getMembershipCopy(visit.membership_end_date, 'short');
-};
-
-export const getDoneCopy = (visit: DoneVisit): StatusCopy & { detail: string } => {
-  const person = visit.person === 'member' ? 'Member' : 'Guest';
-  const detail = `${person}. Checked ${visit.direction} ${formatTime(visit.occurred_at)}${getHandledCopy(visit)}`;
-
-  return { detail, ...getDoneStatus(visit) };
+  return { detail, ...getInsideStatus(visit, today) };
 };

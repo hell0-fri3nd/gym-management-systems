@@ -1,3 +1,6 @@
+import { Tag } from 'lucide-react';
+
+import CustomEmptyState from '@/components/custom/custom-empty-state';
 import CustomSection from '@/components/custom/custom-section';
 import { formatPeso } from '@/lib/format';
 import type { AdminDashboard } from '@/types/dashboard';
@@ -17,22 +20,30 @@ const CustomPackageSales = ({ sales, total, className }: CustomPackageSalesProps
     action={<CustomSectionLink href="/packages">Packages and prices</CustomSectionLink>}
     className={className}
   >
-    <div className="border-t">
-      <ul className="divide-y border-b">
-        {sales.map((item) => (
-          <CustomListRow key={item.id} title={item.name} detail={`${formatPeso(item.price)} each`}>
-            <div className="flex gap-4 text-right tabular-nums">
-              <span className="text-muted-foreground">{item.sold} sold</span>
-              <span className="w-20">{formatPeso(item.total)}</span>
-            </div>
-          </CustomListRow>
-        ))}
-      </ul>
-      <p className="flex justify-between gap-4 py-4 text-sm font-medium">
-        <span>Total</span>
-        <span className="font-semibold tabular-nums">{formatPeso(total)}</span>
-      </p>
-    </div>
+    {sales.length > 0 ? (
+      <div className="border-t">
+        <ul className="divide-y border-b">
+          {sales.map((item) => (
+            <CustomListRow
+              key={item.package_id}
+              title={item.name}
+              detail={item.price ? `${formatPeso(item.price)} each now` : 'Removed package'}
+            >
+              <div className="flex gap-4 text-right tabular-nums">
+                <span className="text-muted-foreground">{item.sold} sold</span>
+                <span className="min-w-20">{formatPeso(item.total)}</span>
+              </div>
+            </CustomListRow>
+          ))}
+        </ul>
+        <p className="flex justify-between gap-4 py-4 text-sm font-medium">
+          <span>Total</span>
+          <span className="font-semibold tabular-nums">{formatPeso(total)}</span>
+        </p>
+      </div>
+    ) : (
+      <CustomEmptyState icon={Tag} title="No sales yet this month" hint="A package shows here once someone pays for it." />
+    )}
   </CustomSection>
 );
 

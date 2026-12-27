@@ -1,49 +1,46 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { z } from 'zod';
 
 import CustomLinkTabs from '@/components/custom/custom-link-tabs';
 import { memberData } from '@/data/member';
+import { getGymToday } from '@/lib/clock';
 import { requireRole } from '@/lib/session';
 
 import CustomMemberAttendance from '../_components/custom-member-attendance';
 import CustomMemberOverview from '../_components/custom-member-overview';
 import CustomMemberPayments from '../_components/custom-member-payments';
+import { getRecordHref, RECORD_TABS, recordParamsSchema } from '../_lib/record-tabs';
 
 export const metadata: Metadata = { title: 'Member' };
 
-const TABS = [
-  { tab: 'overview', label: 'Overview' },
-  { tab: 'attendance', label: 'Attendance' },
-  { tab: 'payments', label: 'Payments' },
-] as const;
-
-const tabParamsSchema = z.object({ tab: z.enum(['overview', 'attendance', 'payments']).catch('overview') });
-
 const MemberPage = async ({ params, searchParams }: PageProps<'/members/[id]'>) => {
-  await requireRole('/members/[id]');
+  const user = await requireRole('/members/[id]');
 
   const { id } = await params;
-  const { tab: activeTab } = tabParamsSchema.parse(await searchParams);
-  const [member, activity] = await Promise.all([memberData.get(id), memberData.getActivity(id)]);
+  const { tab: activeTab, page } = recordParamsSchema.parse(await searchParams);
+  const member = await memberData.get(id);
 
-  if (!member || !activity) notFound();
+  if (!member) notFound();
+
+  const getHref = (nextPage: number) => getRecordHref(id, activeTab, nextPage);
 
   return (
     <>
       <CustomLinkTabs
         label="Member record"
-        tabs={TABS.map(({ tab, label }) => ({
+        tabs={RECORD_TABS.map(({ tab, label }) => ({
           label,
-          href: tab === 'overview' ? `/members/${id}` : `/members/${id}?tab=${tab}`,
+          href: getRecordHref(id, tab),
           isActive: tab === activeTab,
         }))}
       />
-      {activeTab === 'overview' && <CustomMemberOverview activity={activity} status={member.status} />}
+      {activeTab === 'overview' && <CustomMemberOverview member={member} user={user} today={getGymToday()} />}
       {activeTab === 'attendance' && (
-        <CustomMemberAttendance visits={activity.visits} total={activity.visits_this_month} />
+        <CustomMemberAttendance list={await memberData.listVisits(id, page)} getHref={getHref} />
       )}
-      {activeTab === 'payments' && <CustomMemberPayments payments={activity.payments} />}
+      {activeTab === 'payments' && (
+        <CustomMemberPayments list={await memberData.listPayments(id, page)} getHref={getHref} />
+      )}
     </>
   );
 };

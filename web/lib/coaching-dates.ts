@@ -1,7 +1,4 @@
-import { addDays, formatDate, formatShortDate, SAMPLE_TODAY } from '@/lib/format';
-
-const SAMPLE_NOW = '10:00';
-const MINUTES_PER_DAY = 1440;
+import { addDays, formatDate, formatShortDate } from '@/lib/format';
 
 export const WEEKDAYS = [
   { value: 1, label: 'Mon' },
@@ -39,12 +36,6 @@ export const toMinutes = (time: string): number => {
   return hours * 60 + minutes;
 };
 
-export const toTimeString = (totalMinutes: number): string => {
-  const hours = String(Math.floor(totalMinutes / 60)).padStart(2, '0');
-
-  return `${hours}:${String(totalMinutes % 60).padStart(2, '0')}`;
-};
-
 export const getHour = (time: string): number => Math.floor(toMinutes(time) / 60);
 
 export const formatHour = (hour: number): string => `${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`;
@@ -69,8 +60,5 @@ export const formatShortWhen = (date: string, time: string): string =>
 export const formatWeekRange = (weekStart: string): string =>
   `${formatShortDate(weekStart)} to ${formatShortDate(addDays(weekStart, 6))}`;
 
-export const getMinutesAhead = (date: string, time: string): number => {
-  const days = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${SAMPLE_TODAY}T00:00:00Z`)) / 86_400_000);
-
-  return days * MINUTES_PER_DAY + toMinutes(time) - toMinutes(SAMPLE_NOW);
-};
+export const countSlots = (startTime: string, endTime: string, minutes: number): number =>
+  Math.max(0, Math.floor((toMinutes(endTime) - toMinutes(startTime)) / minutes));

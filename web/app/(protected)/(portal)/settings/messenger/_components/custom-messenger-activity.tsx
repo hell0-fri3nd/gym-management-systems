@@ -4,30 +4,27 @@ import CustomEmptyState from '@/components/custom/custom-empty-state';
 import CustomSection from '@/components/custom/custom-section';
 import CustomStatusBadge from '@/components/custom/custom-status-badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import type { MessengerActivity, MessengerConversation } from '@/types/messenger';
+
+import type { MessengerActivity } from '../_lib/messenger-activity';
+import { HANDLED_BY } from '../_lib/messenger-options';
 
 type CustomMessengerActivityProps = {
   activity: MessengerActivity;
 };
 
-const HANDLED_BY = {
-  bot: { tone: 'neutral', label: 'Bot' },
-  staff: { tone: 'active', label: 'Staff replied' },
-} as const satisfies Record<MessengerConversation['handled_by'], { tone: 'neutral' | 'active'; label: string }>;
-
 const CustomMessengerActivity = ({ activity }: CustomMessengerActivityProps) => {
-  const { conversations, conversation_count: total, bot_answered_count: answered } = activity;
+  const { conversations, total, answeredCount } = activity;
 
   if (conversations.length === 0) {
     return (
       <CustomSection title="Today">
-        <CustomEmptyState icon={MessageCircle} title="No conversations yet" hint="New messages show up here." />
+        <CustomEmptyState icon={MessageCircle} title="No conversations today" hint="New messages show up here." />
       </CustomSection>
     );
   }
 
   return (
-    <CustomSection title="Today" action={`${total} conversations, ${answered} answered by the bot`}>
+    <CustomSection title="Today" action={`${total} ${total === 1 ? 'conversation' : 'conversations'}, ${answeredCount} answered by the bot`}>
       <div className="hidden border-b lg:block">
         <Table>
           <TableHeader>
@@ -42,10 +39,10 @@ const CustomMessengerActivity = ({ activity }: CustomMessengerActivityProps) => 
             {conversations.map((item) => (
               <TableRow key={item.id}>
                 <TableCell className="py-3 pl-0 tabular-nums">{item.time_label}</TableCell>
-                <TableCell>{item.person}</TableCell>
-                <TableCell className="whitespace-normal">{item.topic}</TableCell>
+                <TableCell>{item.first_name}</TableCell>
+                <TableCell className="whitespace-normal">{item.topic ?? '—'}</TableCell>
                 <TableCell className="pr-0 text-right">
-                  <CustomStatusBadge appearance="plain" {...HANDLED_BY[item.handled_by]} />
+                  <CustomStatusBadge appearance="plain" {...HANDLED_BY[item.status]} />
                 </TableCell>
               </TableRow>
             ))}
@@ -59,16 +56,16 @@ const CustomMessengerActivity = ({ activity }: CustomMessengerActivityProps) => 
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
               <div className="flex min-w-0 flex-col gap-0.5">
                 <dt className="text-xs text-muted-foreground">Person</dt>
-                <dd>{item.person}</dd>
+                <dd>{item.first_name}</dd>
               </div>
               <div className="flex min-w-0 flex-col gap-0.5">
                 <dt className="text-xs text-muted-foreground">Asked about</dt>
-                <dd>{item.topic}</dd>
+                <dd>{item.topic ?? '—'}</dd>
               </div>
               <div className="flex min-w-0 flex-col gap-0.5">
                 <dt className="text-xs text-muted-foreground">Handled by</dt>
                 <dd>
-                  <CustomStatusBadge appearance="plain" {...HANDLED_BY[item.handled_by]} />
+                  <CustomStatusBadge appearance="plain" {...HANDLED_BY[item.status]} />
                 </dd>
               </div>
             </dl>

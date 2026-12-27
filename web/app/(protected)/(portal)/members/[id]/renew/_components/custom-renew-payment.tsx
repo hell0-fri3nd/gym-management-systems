@@ -4,12 +4,15 @@ import { type FormEvent, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 
 import CustomCashReceived from '@/components/custom/custom-cash-received';
+import CustomFormMessage from '@/components/custom/custom-form-message';
 import CustomPaymentMethod from '@/components/custom/custom-payment-method';
 import { Button } from '@/components/ui/button';
 import { formatPeso } from '@/lib/format';
 import { createAmountReceivedSchema } from '@/types/member';
 import type { Package } from '@/types/package';
 import type { PaymentMethod } from '@/types/payment-method';
+
+import type { Receiver } from '../../../_lib/receiver';
 
 type CustomRenewPaymentProps = {
   selectedPackage: Package;
@@ -18,7 +21,9 @@ type CustomRenewPaymentProps = {
   onMethodChange: (method: PaymentMethod) => void;
   amountReceived: string;
   onAmountReceivedChange: (amountReceived: string) => void;
-  receiver: { name: string; label: string };
+  receiver: Receiver;
+  error?: string;
+  isSaving: boolean;
   onBack: () => void;
   onRecord: () => void;
 };
@@ -31,6 +36,8 @@ const CustomRenewPayment = ({
   amountReceived,
   onAmountReceivedChange,
   receiver,
+  error,
+  isSaving,
   onBack,
   onRecord,
 }: CustomRenewPaymentProps) => {
@@ -72,12 +79,15 @@ const CustomRenewPayment = ({
         Received by {receiver.name}, {receiver.label.toLowerCase()}. A recorded payment can&apos;t be deleted. Only the
         Admin can cancel one, and must give a reason.
       </p>
+      {error && <CustomFormMessage message={error} />}
       <div className="flex flex-col-reverse gap-2 md:flex-row">
-        <Button type="button" variant="secondary" onClick={onBack}>
+        <Button type="button" variant="secondary" disabled={isSaving} onClick={onBack}>
           <ArrowLeft aria-hidden="true" />
           Back
         </Button>
-        <Button type="submit">Record payment and renew</Button>
+        <Button type="submit" disabled={isSaving}>
+          {isSaving ? 'Recording…' : 'Record payment and renew'}
+        </Button>
       </div>
     </form>
   );

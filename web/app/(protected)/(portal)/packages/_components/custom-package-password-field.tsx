@@ -7,10 +7,11 @@ import { cn } from '@/lib/utils';
 type CustomPackagePasswordFieldProps = {
   hint: string;
   error?: string;
-  onChange: () => void;
+  value: string;
+  onChange: (password: string) => void;
 };
 
-const CustomPackagePasswordField = ({ hint, error, onChange }: CustomPackagePasswordFieldProps) => (
+const CustomPackagePasswordField = ({ hint, error, value, onChange }: CustomPackagePasswordFieldProps) => (
   <div className="flex flex-col gap-2">
     <Label htmlFor="package-password">
       <Lock aria-hidden="true" className="size-4" />
@@ -18,11 +19,11 @@ const CustomPackagePasswordField = ({ hint, error, onChange }: CustomPackagePass
     </Label>
     <CustomPasswordInput
       id="package-password"
-      name="password"
       autoComplete="current-password"
       aria-invalid={error ? true : undefined}
       aria-describedby="package-password-message"
-      onChange={onChange}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
     />
     <p id="package-password-message" className={cn('text-xs text-muted-foreground', error && 'text-destructive')}>
       {error ?? hint}

@@ -1,60 +1,90 @@
 import Form from 'next/form';
 import Link from 'next/link';
-import { Search } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ACTIVITY_FILTERS, type ActivityFilters } from '@/types/account';
+import { Label } from '@/components/ui/label';
+import { toQueryString } from '@/lib/query';
+import { ACTIVITY_GROUPS, type ActivityFilters, FIRST_FILTER_DAY, LAST_FILTER_DAY } from '@/types/account';
+
+import CustomFilterSelect from './custom-filter-select';
 
 type CustomActivityFiltersProps = {
   filters: ActivityFilters;
+  people: { id: string; name: string }[];
 };
 
-const FILTER_LABELS = {
+const GROUP_LABELS = {
   all: 'All',
   money: 'Money',
   members: 'Members',
   'sign-in': 'Sign-in',
+  accounts: 'Accounts',
 } as const satisfies Record<ActivityFilters['type'], string>;
 
-const createHref = ({ q, type }: ActivityFilters) => {
-  const params = new URLSearchParams({ tab: 'activity' });
+const RESULTS = [
+  { value: 'all', label: 'Any result' },
+  { value: 'success', label: 'Worked' },
+  { value: 'failure', label: 'Did not work' },
+  { value: 'denied', label: 'Refused' },
+];
 
-  if (type !== 'all') params.set('type', type);
-  if (q) params.set('q', q);
+const CustomActivityFilters = ({ filters, people }: CustomActivityFiltersProps) => {
+  const { type, actor, outcome, from, to } = filters;
+  const days = [
+    { name: 'from', label: 'From', value: from },
+    { name: 'to', label: 'To', value: to },
+  ];
 
-  return `/staff-accounts?${params.toString()}`;
-};
-
-const CustomActivityFilters = ({ filters }: CustomActivityFiltersProps) => (
-  <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-    <Form action="/staff-accounts" role="search" className="relative w-full lg:max-w-80">
-      <input type="hidden" name="tab" value="activity" />
-      <input type="hidden" name="type" value={filters.type} />
-      <Search
-        aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground"
-      />
-      <Input
-        key={filters.q}
-        type="search"
-        name="q"
-        defaultValue={filters.q}
-        aria-label="Search a name or action"
-        placeholder="Search a name or action"
-        className="pl-10!"
-      />
-    </Form>
-    <nav aria-label="Filter the activity log" className="flex flex-wrap gap-2">
-      {ACTIVITY_FILTERS.map((type) => (
-        <Button key={type} asChild variant={type === filters.type ? 'default' : 'outline'}>
-          <Link href={createHref({ q: filters.q, type })} scroll={false} aria-current={type === filters.type ? 'true' : undefined}>
-            {FILTER_LABELS[type]}
-          </Link>
+  return (
+    <div className="flex flex-col gap-4">
+      <nav aria-label="Filter the activity log" className="flex flex-wrap gap-2">
+        {ACTIVITY_GROUPS.map((group) => (
+          <Button key={group} asChild variant={group === type ? 'default' : 'outline'}>
+            <Link
+              href={`/staff-accounts${toQueryString({ tab: 'activity', type: group, actor, outcome, from, to })}`}
+              scroll={false}
+              aria-current={group === type ? 'true' : undefined}
+            >
+              {GROUP_LABELS[group]}
+            </Link>
+          </Button>
+        ))}
+      </nav>
+      <Form
+        key={[type, actor, outcome, from, to].join()}
+        action="/staff-accounts"
+        role="search"
+        className="grid grid-cols-2 items-end gap-3 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]"
+      >
+        <input type="hidden" name="tab" value="activity" />
+        <input type="hidden" name="type" value={type} />
+        <CustomFilterSelect
+          name="actor"
+          label="Who"
+          value={actor}
+          options={[{ value: 'all', label: 'Everyone' }, ...people.map(({ id, name }) => ({ value: id, label: name }))]}
+        />
+        <CustomFilterSelect name="outcome" label="Result" value={outcome} options={RESULTS} />
+        {days.map(({ name, label, value }) => (
+          <div key={name} className="flex min-w-0 flex-col gap-2">
+            <Label htmlFor={`activity-${name}`}>{label}</Label>
+            <Input
+              id={`activity-${name}`}
+              type="date"
+              name={name}
+              min={FIRST_FILTER_DAY}
+              max={LAST_FILTER_DAY}
+              defaultValue={value}
+            />
+          </div>
+        ))}
+        <Button type="submit" variant="secondary" className="col-span-2 lg:col-span-1">
+          Show
         </Button>
-      ))}
-    </nav>
-  </div>
-);
+      </Form>
+    </div>
+  );
+};
 
 export default CustomActivityFilters;

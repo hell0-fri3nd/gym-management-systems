@@ -1,29 +1,25 @@
+import { formatGymTime } from '@/lib/clock';
 import { formatPeso } from '@/lib/format';
+import type { PackageKind } from '@/types/package';
 import type { Payment } from '@/types/payment';
 import type { PaymentMethod } from '@/types/payment-method';
-
-const TIME_FORMAT = new Intl.DateTimeFormat('en-US', {
-  hour: 'numeric',
-  minute: '2-digit',
-  timeZone: 'Asia/Manila',
-});
 
 const METHOD_WORDS = { cash: 'cash', gcash: 'GCash' } as const satisfies Record<PaymentMethod, string>;
 
 const CANCEL_EFFECTS = {
-  expired: ', and their membership goes back to expired.',
-  earlier_end_date: ', and their membership goes back to its earlier end date.',
-  none: ', and the membership it paid for ends.',
-} as const satisfies Record<NonNullable<Payment['membership_after_cancel']>, string>;
+  day_pass: '.',
+  membership: ', and the membership it paid for ends.',
+  coaching: ', and the coaching pack it paid for ends.',
+} as const satisfies Record<PackageKind, string>;
 
 export const METHOD_LABELS = { cash: 'Cash', gcash: 'GCash' } as const satisfies Record<PaymentMethod, string>;
 
-export const formatTime = (time: string): string => TIME_FORMAT.format(new Date(time)).replace(/\s/g, ' ');
+export const getPersonName = ({ person_name: name }: Pick<Payment, 'person_name'>): string => name ?? 'No name on record';
 
-export const describeCancel = (payment: Payment): string => {
-  const paid = `${formatPeso(payment.amount)} ${METHOD_WORDS[payment.method]} from ${payment.payer_name}`;
-  const received = `at ${formatTime(payment.paid_at)}, received by ${payment.received_by}`;
-  const effect = payment.membership_after_cancel ? CANCEL_EFFECTS[payment.membership_after_cancel] : '.';
+export const describeCancel = (payment: Payment, kind: PackageKind | undefined): string => {
+  const paid = `${formatPeso(payment.amount)} ${METHOD_WORDS[payment.method]} from ${getPersonName(payment)}`;
+  const receiver = payment.received_by_name ? `, received by ${payment.received_by_name}` : '';
+  const effect = kind ? CANCEL_EFFECTS[kind] : '.';
 
-  return `${paid} ${received}. It stays on the record, marked as cancelled${effect}`;
+  return `${paid} at ${formatGymTime(payment.created_at)}${receiver}. It stays on the record, marked as cancelled${effect}`;
 };

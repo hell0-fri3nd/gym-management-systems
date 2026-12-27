@@ -1,83 +1,81 @@
-import Link from 'next/link';
-import { Clock } from 'lucide-react';
+import { ChartColumn, Clock, TriangleAlert } from 'lucide-react';
 
 import CustomBarChart from '@/components/custom/custom-bar-chart';
+import CustomEmptyState from '@/components/custom/custom-empty-state';
 import CustomSection from '@/components/custom/custom-section';
-import { Button } from '@/components/ui/button';
-import { type GymBusyness, type PeakDay, type Weekday, WEEKDAYS } from '@/types/visit';
+import { formatHour } from '@/lib/gym-hours';
+import type { GymStatus } from '@/types/gym-status';
 
+import { WEEKDAY_NAMES } from '../_lib/weekdays';
 import CustomVisitBusyness from './custom-visit-busyness';
+import CustomVisitDays from './custom-visit-days';
 
 type CustomVisitPeakHoursProps = {
-  peakDay: PeakDay;
-  busyness: GymBusyness;
+  status: GymStatus | null;
+  day: number;
 };
 
-const WEEKDAY_NAMES = {
-  mon: 'Monday',
-  tue: 'Tuesday',
-  wed: 'Wednesday',
-  thu: 'Thursday',
-  fri: 'Friday',
-  sat: 'Saturday',
-  sun: 'Sunday',
-} as const satisfies Record<Weekday, string>;
+const AXIS_LABEL_COUNT = 4;
 
-const AXIS_LABELS = ['8 AM', '12 PM', '4 PM', '7 PM'];
+const pickAxisLabels = (labels: string[]) => {
+  if (labels.length <= AXIS_LABEL_COUNT) return labels;
 
-const formatHour = (hour: number) => `${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}`;
+  const step = (labels.length - 1) / (AXIS_LABEL_COUNT - 1);
 
-const formatHourRange = (from: number, to: number) => {
-  const isSamePeriod = from < 12 === to < 12;
-
-  return `${isSamePeriod ? from % 12 || 12 : formatHour(from)} to ${formatHour(to)}`;
+  return Array.from({ length: AXIS_LABEL_COUNT }, (_, index) => labels[Math.round(index * step)] ?? '');
 };
 
-const CustomVisitPeakHours = ({ peakDay, busyness }: CustomVisitPeakHoursProps) => {
-  const dayName = WEEKDAY_NAMES[peakDay.weekday];
-  const busiest = `${dayName} is busiest at ${formatHour(peakDay.busiest_hour)}.`;
-  const quietest = `Quietest on ${dayName}: ${formatHourRange(peakDay.quietest_from, peakDay.quietest_to)}.`;
+const CustomVisitPeakHours = ({ status, day }: CustomVisitPeakHoursProps) => {
+  if (!status) {
+    return (
+      <CustomSection title="Peak hours">
+        <CustomEmptyState
+          icon={TriangleAlert}
+          title="Couldn’t load the peak hours"
+          hint="Your visits are still here. Reload the page to try again."
+        />
+      </CustomSection>
+    );
+  }
+
+  const dayName = WEEKDAY_NAMES[day - 1] ?? '';
+  const peak = status.peak_hours.find(({ weekday }) => weekday === day);
+  const hours = peak?.hours ?? [];
+  const busiestHour = peak?.busiest_hour ?? null;
+  const quietestHour = peak?.quietest_hour ?? null;
+  const busiest = busiestHour === null ? '' : `${dayName} is busiest at ${formatHour(busiestHour)}.`;
+  const quietest = quietestHour === null ? '' : `Quietest on ${dayName}: ${formatHour(quietestHour)}.`;
+  const labels = hours.map(({ hour }) => formatHour(hour));
 
   return (
-    <CustomSection title="Peak hours" description={`How busy the gym usually is. ${busiest}`}>
-      <CustomVisitBusyness busyness={busyness} />
-      <nav aria-label="Day of the week" className="-m-1 overflow-x-auto p-1">
-        <ul className="flex w-max gap-1.5 lg:grid lg:w-full lg:grid-cols-7">
-          {WEEKDAYS.map((weekday) => {
-            const isActive = weekday === peakDay.weekday;
-
-            return (
-              <li key={weekday} className="min-w-0">
-                <Button asChild variant={isActive ? 'default' : 'outline'} className="w-full lg:px-0!">
-                  <Link
-                    href={`/visits?view=peak&day=${weekday}`}
-                    scroll={false}
-                    aria-label={WEEKDAY_NAMES[weekday]}
-                    aria-current={isActive ? 'true' : undefined}
-                  >
-                    {WEEKDAY_NAMES[weekday].slice(0, 3)}
-                  </Link>
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
-      <div className="rounded-2xl bg-muted p-4">
-        <CustomBarChart
-          points={peakDay.hours.map(({ hour, level }) => ({
-            label: formatHour(hour),
-            value: level,
-            isHighlighted: hour === peakDay.busiest_hour,
-          }))}
-          summary={`${busiest} ${quietest}`}
-          axisLabels={AXIS_LABELS}
+    <CustomSection title="Peak hours" description={`How busy the gym usually is. ${busiest}`.trim()}>
+      {(status.busyness || status.opening_time) && <CustomVisitBusyness busyness={status.busyness} />}
+      <CustomVisitDays current={day} />
+      {busiestHour === null ? (
+        <CustomEmptyState
+          icon={ChartColumn}
+          title={hours.length === 0 ? `No opening hours for ${dayName}` : `No peak hours for ${dayName} yet`}
+          hint="They come from the visits of the last 4 weeks."
         />
-      </div>
-      <p className="flex items-center gap-3 text-sm text-muted-foreground">
-        <Clock aria-hidden="true" className="size-4 shrink-0" />
-        {quietest}
-      </p>
+      ) : (
+        <div className="rounded-2xl bg-muted p-4">
+          <CustomBarChart
+            points={hours.map(({ hour, level }) => ({
+              label: formatHour(hour),
+              value: level,
+              isHighlighted: hour === busiestHour,
+            }))}
+            summary={`${busiest} ${quietest}`}
+            axisLabels={pickAxisLabels(labels)}
+          />
+        </div>
+      )}
+      {quietest && (
+        <p className="flex items-center gap-3 text-sm text-muted-foreground">
+          <Clock aria-hidden="true" className="size-4 shrink-0" />
+          {quietest}
+        </p>
+      )}
     </CustomSection>
   );
 };

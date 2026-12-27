@@ -1,6 +1,7 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useState, useTransition } from 'react';
 import Link from 'next/link';
 
+import { sendAttendForm } from '@/actions/attend';
 import CustomField from '@/components/custom/custom-field';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -9,59 +10,62 @@ import { formatLongDate } from '@/lib/format';
 
 type CustomAttendFormProps = {
   date: string;
+  qrCode?: string;
   shouldFocus: boolean;
-  onCheckIn: (email: string, name: string) => void;
 };
 
-const FIELD_ORDER = ['email', 'full_name', 'contact_number', 'has_consent'] as const;
+type FieldErrors = Partial<Record<string, string>>;
 
-const parseForm = async (form: HTMLFormElement) => {
-  const values = Object.fromEntries(new FormData(form));
+const FIELD_ORDER = ['email', 'name', 'contact_number', 'has_consented'] as const;
+const NO_ANSWER = 'Couldn’t check you in. Check your connection, then try again.';
+
+const focusFirstInvalid = (errors: FieldErrors) => {
+  const firstInvalid = FIELD_ORDER.find((field) => errors[field]);
+
+  if (firstInvalid) document.getElementById(firstInvalid)?.focus();
+};
+
+const findErrors = async (form: HTMLFormElement): Promise<FieldErrors> => {
   const [{ attendFormSchema }, { getFieldErrors }] = await Promise.all([
     import('@/types/visit'),
     import('@/lib/validation'),
   ]);
-  const result = attendFormSchema.safeParse(values);
+  const result = attendFormSchema.safeParse(Object.fromEntries(new FormData(form)));
 
-  if (result.success) return { data: result.data, errors: {} };
-
-  return { data: null, errors: getFieldErrors(result.error) };
+  return result.success ? {} : getFieldErrors(result.error);
 };
 
-const CustomAttendForm = ({ date, shouldFocus, onCheckIn }: CustomAttendFormProps) => {
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [isPending, setIsPending] = useState(false);
+const CustomAttendForm = ({ date, qrCode, shouldFocus }: CustomAttendFormProps) => {
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [isPending, startTransition] = useTransition();
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const send = async (form: HTMLFormElement) => {
+    try {
+      const typedErrors = await findErrors(form);
+
+      setErrors(typedErrors);
+      if (Object.keys(typedErrors).length > 0) return focusFirstInvalid(typedErrors);
+
+      const failure = await sendAttendForm(new FormData(form));
+
+      if (failure) setErrors({ ...failure.fieldErrors, form: failure.error });
+    } catch {
+      setErrors({ form: NO_ANSWER });
+    }
+  };
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (isPending) return;
 
     const form = event.currentTarget;
-    setIsPending(true);
-
-    try {
-      const { data, errors: nextErrors } = await parseForm(form);
-      setErrors(nextErrors);
-
-      if (data) {
-        onCheckIn(data.email, data.full_name);
-        return;
-      }
-
-      const firstInvalid = FIELD_ORDER.find((field) => nextErrors[field]);
-      if (firstInvalid) document.getElementById(firstInvalid)?.focus();
-    } catch {
-      setErrors({ form: 'Couldn’t check you in. Check your connection, then try again.' });
-    }
-
-    setIsPending(false);
+    startTransition(() => send(form));
   };
 
   const handleChange = async (event: FormEvent<HTMLFormElement>) => {
     if (!FIELD_ORDER.some((field) => errors[field])) return;
 
-    const { errors: nextErrors } = await parseForm(event.currentTarget);
-    setErrors(nextErrors);
+    setErrors(await findErrors(event.currentTarget));
   };
 
   return (
@@ -71,11 +75,12 @@ const CustomAttendForm = ({ date, shouldFocus, onCheckIn }: CustomAttendFormProp
         <p className="text-sm text-muted-foreground">{formatLongDate(date)}</p>
       </div>
       <form method="post" noValidate onSubmit={handleSubmit} onChange={handleChange} className="flex flex-col gap-5">
+        {qrCode && <input type="hidden" name="qr_code" value={qrCode} />}
         <CustomField id="email" label="Email" hint="Members, use the email on your account." error={errors.email}>
           <Input name="email" type="email" autoComplete="email" autoCapitalize="none" autoFocus={shouldFocus} />
         </CustomField>
-        <CustomField id="full_name" label="Full name" error={errors.full_name}>
-          <Input name="full_name" autoComplete="name" />
+        <CustomField id="name" label="Full name" error={errors.name}>
+          <Input name="name" autoComplete="name" />
         </CustomField>
         <CustomField id="contact_number" label="Contact number (optional)" error={errors.contact_number}>
           <Input name="contact_number" type="tel" inputMode="numeric" autoComplete="tel" />
@@ -83,20 +88,20 @@ const CustomAttendForm = ({ date, shouldFocus, onCheckIn }: CustomAttendFormProp
         <div className="flex flex-col gap-2">
           <div className="flex items-start gap-3">
             <Checkbox
-              id="has_consent"
-              name="has_consent"
+              id="has_consented"
+              name="has_consented"
               className="mt-0.5 size-5"
-              aria-invalid={errors.has_consent ? true : undefined}
-              aria-describedby={errors.has_consent ? 'has_consent-message' : undefined}
+              aria-invalid={errors.has_consented ? true : undefined}
+              aria-describedby={errors.has_consented ? 'has_consented-message' : undefined}
             />
-            <label htmlFor="has_consent" className="text-sm text-muted-foreground">
+            <label htmlFor="has_consented" className="text-sm text-muted-foreground">
               I agree to the <span className="font-medium text-foreground">privacy notice</span>. My details are used
               only for the gym&apos;s records.
             </label>
           </div>
-          {errors.has_consent && (
-            <p id="has_consent-message" className="text-xs text-destructive">
-              {errors.has_consent}
+          {errors.has_consented && (
+            <p id="has_consented-message" className="text-xs text-destructive">
+              {errors.has_consented}
             </p>
           )}
         </div>

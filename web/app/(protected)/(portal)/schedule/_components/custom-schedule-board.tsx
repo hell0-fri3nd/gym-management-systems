@@ -1,85 +1,44 @@
 'use client';
 
 import { useState } from 'react';
-import { toast } from 'sonner';
+import { CalendarX2 } from 'lucide-react';
 
+import CustomEmptyState from '@/components/custom/custom-empty-state';
 import CustomPageHeader from '@/components/custom/custom-page-header';
-import { formatWhen, getWeekDates, getWeekday } from '@/lib/coaching-dates';
+import type { TimeSlot } from '@/lib/coaching-slots';
 import { formatDate } from '@/lib/format';
-import type { SettledStatus } from '@/lib/session-results';
-import type { AvailabilityForm, CoachClient, CoachSchedule, CoachSession } from '@/types/coaching';
+import type { AvailableTime, CoachClient } from '@/types/coaching';
 
-import { getWeekDays } from '../_lib/week';
+import type { ScheduleDay } from '../_lib/week';
+import CustomAddSessionDialog from './custom-add-session-dialog';
 import CustomAvailabilityDialog from './custom-availability-dialog';
 import CustomDayList from './custom-day-list';
 import CustomSlotGrid from './custom-slot-grid';
 import CustomWeekPicker from './custom-week-picker';
 
 type CustomScheduleBoardProps = {
+  coachId: string;
   weekStart: string;
-  initialSchedule: CoachSchedule;
+  today: string;
+  now: string;
+  days: ScheduleDay[];
+  clients: CoachClient[];
+  availabilities: AvailableTime[];
 };
 
-const updateSession = (
-  schedule: CoachSchedule,
-  session: CoachSession,
-  status: CoachSession['status'],
-  leftChange: number,
-): CoachSchedule => ({
-  ...schedule,
-  sessions: schedule.sessions.map((item) => (item.id === session.id ? { ...item, status } : item)),
-  clients: schedule.clients.map((client) =>
-    client.id === session.client_id
-      ? { ...client, sessions_left: Math.max(0, client.sessions_left + leftChange) }
-      : client,
-  ),
-});
-
-const CustomScheduleBoard = ({ weekStart, initialSchedule }: CustomScheduleBoardProps) => {
-  const [schedule, setSchedule] = useState(initialSchedule);
-  const days = getWeekDays(schedule, weekStart);
+const CustomScheduleBoard = ({
+  coachId,
+  weekStart,
+  today,
+  now,
+  days,
+  clients,
+  availabilities,
+}: CustomScheduleBoardProps) => {
+  const [chosenSlot, setChosenSlot] = useState<TimeSlot | null>(null);
   const entries = days.flatMap((day) => day.entries);
   const bookedCount = entries.filter((entry) => entry.kind === 'booked').length;
   const daysOff = days.filter((day) => day.isOff).map((day) => formatDate(day.date, { weekday: 'long' }));
-
-  const handleSettle = (session: CoachSession, client: CoachClient, status: SettledStatus) => {
-    setSchedule((current) => updateSession(current, session, status, -1));
-    toast.success(`Session marked ${status}`, {
-      description: `${client.name}, ${formatWhen(session.date, session.start_time)}.`,
-      duration: Infinity,
-      action: {
-        label: 'Undo',
-        onClick: () => setSchedule((current) => updateSession(current, session, 'scheduled', 1)),
-      },
-    });
-  };
-
-  const handleCancel = (session: CoachSession, client: CoachClient) => {
-    setSchedule((current) => updateSession(current, session, 'cancelled', 0));
-    toast.success('Session cancelled', {
-      description: `${client.name}, ${formatWhen(session.date, session.start_time)}. The session was given back.`,
-    });
-  };
-
-  const handleSaveTimes = (form: AvailabilityForm) => {
-    const dates = getWeekDates(weekStart).filter((date) => form.weekdays.includes(getWeekday(date)));
-
-    setSchedule((current) => ({
-      ...current,
-      availabilities: [
-        ...current.availabilities,
-        ...dates.map((date) => ({
-          id: `added-${current.availabilities.length}-${date}`,
-          weekday: form.is_weekly ? getWeekday(date) : null,
-          available_date: form.is_weekly ? null : date,
-          start_time: form.start_time,
-          end_time: form.end_time,
-          session_minutes: form.session_minutes,
-        })),
-      ],
-    }));
-    toast.success('Available times saved', { description: 'Members can book the open times now.' });
-  };
 
   return (
     <>
@@ -88,8 +47,8 @@ const CustomScheduleBoard = ({ weekStart, initialSchedule }: CustomScheduleBoard
         description="Your coaching week. Open times are what members can book."
         actions={
           <div className="flex w-full flex-wrap gap-2 lg:w-auto lg:justify-end">
-            <CustomWeekPicker weekStart={weekStart} />
-            <CustomAvailabilityDialog onSave={handleSaveTimes} />
+            <CustomWeekPicker weekStart={weekStart} today={today} />
+            <CustomAvailabilityDialog weekStart={weekStart} today={today} availabilities={availabilities} />
           </div>
         }
       />
@@ -103,14 +62,32 @@ const CustomScheduleBoard = ({ weekStart, initialSchedule }: CustomScheduleBoard
             <span aria-hidden="true" className="size-3.5 rounded-sm border border-dashed border-muted-foreground" />
             Open, {entries.length - bookedCount}
           </li>
-          {daysOff.length > 0 && <li>{daysOff.join(', ')} off</li>}
+          {daysOff.length > 0 && entries.length > 0 && <li>{daysOff.join(', ')} off</li>}
         </ul>
-        <CustomSlotGrid days={days} onSettle={handleSettle} onCancel={handleCancel} />
-        <CustomDayList days={days} onSettle={handleSettle} onCancel={handleCancel} />
-        <p className="text-sm text-muted-foreground">
-          Open a booked session to mark it done or missed, or to cancel it.
-        </p>
+        {entries.length === 0 ? (
+          <CustomEmptyState
+            icon={CalendarX2}
+            title="No sessions or open times this week"
+            hint="Set your available times so members can book you."
+          />
+        ) : (
+          <>
+            <CustomSlotGrid days={days} now={now} onAdd={setChosenSlot} />
+            <CustomDayList days={days} today={today} now={now} onAdd={setChosenSlot} />
+            <p className="text-sm text-muted-foreground">
+              Open a booked session to mark it done or missed, or to cancel it. Open a free time to add a session for a
+              client.
+            </p>
+          </>
+        )}
       </div>
+      <CustomAddSessionDialog
+        key={chosenSlot?.starts_at}
+        coachId={coachId}
+        slot={chosenSlot}
+        clients={clients}
+        onClose={() => setChosenSlot(null)}
+      />
     </>
   );
 };

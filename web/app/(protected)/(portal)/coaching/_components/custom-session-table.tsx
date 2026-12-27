@@ -4,11 +4,10 @@ import type { ReactNode } from 'react';
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatWhen } from '@/lib/coaching-dates';
-import type { MemberSession } from '@/types/coaching';
+import type { MemberSession } from '@/lib/coaching-slots';
 
 type CustomSessionTableProps = {
   sessions: MemberSession[];
-  getCoachName: (coachId: string) => string;
   lastColumn: ReactNode;
   renderLast: (session: MemberSession) => ReactNode;
 };
@@ -16,7 +15,7 @@ type CustomSessionTableProps = {
 const HEAD_CLASSES = 'px-0 pr-4 text-xs text-muted-foreground';
 const CELL_CLASSES = 'px-0 py-3 pr-4';
 
-const CustomSessionTable = ({ sessions, getCoachName, lastColumn, renderLast }: CustomSessionTableProps) => (
+const CustomSessionTable = ({ sessions, lastColumn, renderLast }: CustomSessionTableProps) => (
   <>
     <div className="hidden lg:block">
       <Table className="table-fixed">
@@ -32,9 +31,9 @@ const CustomSessionTable = ({ sessions, getCoachName, lastColumn, renderLast }: 
           {sessions.map((session) => (
             <TableRow key={session.id}>
               <TableCell className={CELL_CLASSES}>{formatWhen(session.date, session.start_time)}</TableCell>
-              <TableCell className={CELL_CLASSES}>{getCoachName(session.coach_id)}</TableCell>
+              <TableCell className={CELL_CLASSES}>{session.coach_name}</TableCell>
               <TableCell className={CELL_CLASSES}>
-                {session.session_type}, {session.minutes} min
+                {session.type}, {session.minutes} min
               </TableCell>
               <TableCell className="px-0 py-3 text-right">{renderLast(session)}</TableCell>
             </TableRow>
@@ -48,7 +47,7 @@ const CustomSessionTable = ({ sessions, getCoachName, lastColumn, renderLast }: 
           <div className="flex min-w-0 flex-col gap-1">
             <span className="font-medium">{formatWhen(session.date, session.start_time)}</span>
             <span className="text-muted-foreground">
-              {getCoachName(session.coach_id)}. {session.session_type}, {session.minutes} min
+              {session.coach_name}. {session.type}, {session.minutes} min
             </span>
           </div>
           <div className="shrink-0">{renderLast(session)}</div>

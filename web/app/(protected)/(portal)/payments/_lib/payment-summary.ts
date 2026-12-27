@@ -4,12 +4,10 @@ import { toCentavos } from './money';
 
 type PaymentGroup = { count: number; centavos: number };
 
-export type PaymentSummary = {
+type PaymentSummary = {
   counted: PaymentGroup;
   cash: PaymentGroup;
   gcash: PaymentGroup;
-  memberships: PaymentGroup;
-  dayPasses: PaymentGroup;
   cancelled: PaymentGroup;
 };
 
@@ -19,14 +17,12 @@ const createGroup = (payments: Payment[]): PaymentGroup => ({
 });
 
 export const summarizePayments = (payments: Payment[]): PaymentSummary => {
-  const counted = payments.filter(({ cancellation }) => !cancellation);
+  const counted = payments.filter(({ cancelled_at: cancelledAt }) => !cancelledAt);
 
   return {
     counted: createGroup(counted),
     cash: createGroup(counted.filter(({ method }) => method === 'cash')),
     gcash: createGroup(counted.filter(({ method }) => method === 'gcash')),
-    memberships: createGroup(counted.filter(({ category }) => category === 'membership')),
-    dayPasses: createGroup(counted.filter(({ category }) => category === 'day_pass')),
-    cancelled: createGroup(payments.filter(({ cancellation }) => cancellation)),
+    cancelled: createGroup(payments.filter(({ cancelled_at: cancelledAt }) => cancelledAt)),
   };
 };

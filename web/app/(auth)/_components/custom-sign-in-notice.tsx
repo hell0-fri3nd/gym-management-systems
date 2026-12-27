@@ -10,6 +10,7 @@ type CustomSignInNoticeProps = {
 const MESSAGES = {
   session_ended: 'You were signed out. Sign in again to continue.',
   pin_locked: 'Your PIN is locked after too many wrong tries. Sign in with your password instead.',
+  password_set: 'Your password is saved. Sign in with it to continue.',
 } as const satisfies Record<SignInReason, string>;
 
 const CustomSignInNotice = ({ reason }: CustomSignInNoticeProps) => (

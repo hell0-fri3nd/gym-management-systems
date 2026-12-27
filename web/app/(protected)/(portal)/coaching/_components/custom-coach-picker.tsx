@@ -2,10 +2,10 @@
 
 import CustomInitials from '@/components/custom/custom-initials';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import type { BookableCoach } from '@/types/coaching';
+import type { Coach } from '@/types/coaching';
 
 type CustomCoachPickerProps = {
-  coaches: BookableCoach[];
+  coaches: Coach[];
   selectedId: string;
   onSelect: (id: string) => void;
 };
@@ -33,7 +33,7 @@ const CustomCoachPicker = ({ coaches, selectedId, onSelect }: CustomCoachPickerP
           <CustomInitials name={coach.name} size="lg" />
           <span className="flex min-w-0 flex-col gap-0.5">
             <span className="font-medium">{coach.name}</span>
-            <span className="text-muted-foreground">{coach.specialty}</span>
+            {coach.specialty && <span className="text-muted-foreground">{coach.specialty}</span>}
           </span>
         </label>
       ))}

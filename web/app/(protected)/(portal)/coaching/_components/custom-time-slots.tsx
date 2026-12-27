@@ -4,10 +4,12 @@ import type { ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { formatTime } from '@/lib/coaching-dates';
-import type { TimeSlot } from '@/types/coaching';
+import type { TimeSlot } from '@/lib/coaching-slots';
+
+import type { BookingSlot } from '../_lib/booking';
 
 type CustomTimeSlotsProps = {
-  slots: (TimeSlot & { isTaken: boolean })[];
+  slots: BookingSlot[];
   renderOpen: (slot: TimeSlot, button: ReactNode) => ReactNode;
 };
 
@@ -15,7 +17,7 @@ const CustomTimeSlots = ({ slots, renderOpen }: CustomTimeSlotsProps) => (
   <div className="flex flex-col gap-2">
     <ul className="flex flex-wrap gap-2">
       {slots.map((slot) => (
-        <li key={slot.start_time}>
+        <li key={slot.starts_at}>
           {slot.isTaken ? (
             <Button
               variant="secondary"

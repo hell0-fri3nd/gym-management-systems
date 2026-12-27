@@ -1,69 +1,86 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useTransition } from 'react';
 
-import type { AttendSample } from '@/types/visit';
+import { checkOutAttendVisit, forgetAttendVisit } from '@/actions/attend';
+import type { AttendVisit } from '@/types/visit';
 
+import CustomAttendEnded from './custom-attend-ended';
 import CustomAttendForm from './custom-attend-form';
-import CustomAttendResult, { type AttendResult } from './custom-attend-result';
-import CustomVisitPreview from '@/components/custom/custom-visit-preview';
+import CustomAttendLiveRefresh from './custom-attend-live-refresh';
+import CustomAttendResult from './custom-attend-result';
 
 type CustomAttendFlowProps = {
-  sample: AttendSample;
+  visit: AttendVisit | null;
+  today: string;
+  qrCode?: string;
 };
 
-type AttendView = 'form' | AttendResult;
+const NO_ANSWER = 'No answer. Check your connection, then try again.';
 
-const VIEW_OPTIONS = [
-  { value: 'form', label: 'Form' },
-  { value: 'desk-check-in', label: 'Desk, check in' },
-  { value: 'checked-in', label: 'Checked in' },
-  { value: 'check-out', label: 'Scanned again' },
-  { value: 'desk-check-out', label: 'Desk, check out' },
-  { value: 'checked-out', label: 'Checked out' },
-] as const satisfies { value: AttendView; label: string }[];
-
-const CustomAttendFlow = ({ sample }: CustomAttendFlowProps) => {
-  const [view, setView] = useState<AttendView>('form');
-  const [name, setName] = useState(sample.full_name);
-  const [hasDeskStop, setHasDeskStop] = useState(false);
+const CustomAttendFlow = ({ visit, today, qrCode }: CustomAttendFlowProps) => {
+  const [seenVisit, setSeenVisit] = useState(visit);
+  const [lastVisit, setLastVisit] = useState(visit);
+  const [isReturning, setIsReturning] = useState(visit?.state === 'checked_in');
   const [hasReset, setHasReset] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
 
-  const handleCheckIn = (email: string, fullName: string) => {
-    const isDeskEmail = email === sample.desk_email;
+  if (visit !== seenVisit) {
+    setSeenVisit(visit);
+    if (visit) setLastVisit(visit);
+  }
 
-    setName(fullName);
-    setHasDeskStop(isDeskEmail);
-    setView(isDeskEmail ? 'desk-check-in' : 'checked-in');
-  };
+  const run = (action: () => Promise<void>) =>
+    startTransition(async () => {
+      setError(null);
 
-  const handleReset = () => {
-    setHasReset(true);
-    setView('form');
-  };
+      try {
+        await action();
+      } catch {
+        setError(NO_ANSWER);
+      }
+    });
+
+  const handleCheckOut = () =>
+    run(async () => {
+      const answer = await checkOutAttendVisit();
+
+      if (!answer.ok) return setError(answer.error);
+      if (answer.data) setLastVisit(answer.data);
+    });
+
+  const handleReset = () =>
+    run(async () => {
+      await forgetAttendVisit();
+      setLastVisit(null);
+      setIsReturning(false);
+      setHasReset(true);
+    });
+
+  const shownVisit = visit ?? lastVisit;
+  const isWaiting = visit?.state === 'waiting' || visit?.state === 'waiting_to_leave';
+
+  if (!shownVisit) return <CustomAttendForm date={today} qrCode={qrCode} shouldFocus={hasReset} />;
+
+  if (!visit && !isPending && shownVisit.state !== 'checked_out') {
+    return <CustomAttendEnded visit={shownVisit} onReset={handleReset} />;
+  }
 
   return (
-    <div className="flex flex-1 flex-col justify-between gap-12">
-      {view === 'form' ? (
-        <CustomAttendForm date={sample.date} shouldFocus={hasReset} onCheckIn={handleCheckIn} />
-      ) : (
-        <CustomAttendResult
-          key={view}
-          result={view}
-          name={name}
-          sample={sample}
-          onCheckOut={() => setView(hasDeskStop ? 'desk-check-out' : 'checked-out')}
-          onReset={handleReset}
-        />
-      )}
-      <CustomVisitPreview<AttendView>
-        note="Sample page. Nothing you type is sent or saved."
-        hint={`Enter ${sample.desk_email} to see the desk screens, any other email to check in, or an incomplete one to see the error.`}
-        options={VIEW_OPTIONS}
-        current={view}
-        onSelect={setView}
+    <>
+      {isWaiting && <CustomAttendLiveRefresh />}
+      <CustomAttendResult
+        key={shownVisit.state}
+        visit={shownVisit}
+        today={today}
+        isReturning={isReturning}
+        isPending={isPending}
+        error={error}
+        onCheckOut={handleCheckOut}
+        onReset={handleReset}
       />
-    </div>
+    </>
   );
 };
 

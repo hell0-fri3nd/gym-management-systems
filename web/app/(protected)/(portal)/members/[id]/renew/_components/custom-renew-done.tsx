@@ -4,38 +4,31 @@ import { CircleCheck } from 'lucide-react';
 import CustomDetailList from '@/components/custom/custom-detail-list';
 import CustomPanel from '@/components/custom/custom-panel';
 import { Button } from '@/components/ui/button';
-import { formatDate, formatPeso, SAMPLE_TODAY } from '@/lib/format';
-import type { Member } from '@/types/member';
-import type { Package } from '@/types/package';
+import { formatPeso } from '@/lib/format';
 import type { PaymentMethod } from '@/types/payment-method';
 
+import { formatFullDate } from '../../../_lib/format-date';
+import type { RenewalMember } from '../_lib/renewal-member';
+import type { Renewed } from '../_lib/use-renewal';
+
 type CustomRenewDoneProps = {
-  member: Member;
-  selectedPackage: Package;
-  endsOn: string;
-  method: PaymentMethod;
+  member: RenewalMember;
+  renewed: Renewed;
   receiverName: string;
-  isActiveAgain: boolean;
 };
 
 const METHOD_LABELS = { cash: 'cash', gcash: 'GCash' } as const satisfies Record<PaymentMethod, string>;
 
-const CustomRenewDone = ({
-  member,
-  selectedPackage,
-  endsOn,
-  method,
-  receiverName,
-  isActiveAgain,
-}: CustomRenewDoneProps) => {
-  const canCheckIn = isActiveAgain || member.ends_on >= SAMPLE_TODAY;
+const CustomRenewDone = ({ member, renewed, receiverName }: CustomRenewDoneProps) => {
+  const { sale, packageName, startsOn, method, isActiveAgain, canCheckIn } = renewed;
+  const endDate = formatFullDate(sale.ends_on);
 
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div className="flex min-w-0 flex-col gap-6">
         <CircleCheck aria-hidden="true" className="size-9 text-active" />
         <h2 className="text-2xl font-semibold tracking-tight wrap-break-word">
-          {member.full_name} is {isActiveAgain ? 'active again' : 'renewed'}
+          {member.name} is {isActiveAgain ? 'active again' : 'renewed'}
         </h2>
         <CustomDetailList
           className="font-medium"
@@ -43,11 +36,11 @@ const CustomRenewDone = ({
             { label: 'Account number', value: member.account_number },
             {
               label: 'Membership',
-              value: `${selectedPackage.name}, active until ${formatDate(endsOn, { month: 'long', day: 'numeric', year: 'numeric' })}`,
+              value: `${packageName}, ${isActiveAgain ? 'active until' : `${formatFullDate(startsOn)} to`} ${endDate}`,
             },
             {
               label: 'Paid',
-              value: `${formatPeso(selectedPackage.price)} ${METHOD_LABELS[method]}, received by ${receiverName}`,
+              value: `${formatPeso(sale.amount)} ${METHOD_LABELS[method]}, received by ${receiverName}`,
             },
           ]}
         />

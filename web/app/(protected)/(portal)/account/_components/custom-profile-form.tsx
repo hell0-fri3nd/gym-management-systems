@@ -1,42 +1,55 @@
 'use client';
 
+import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 
+import { saveProfile } from '@/actions/account';
 import CustomField from '@/components/custom/custom-field';
+import CustomFormMessage from '@/components/custom/custom-form-message';
 import CustomSection from '@/components/custom/custom-section';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { formatPhone } from '@/lib/format';
-import { type Profile, profileInputSchema } from '@/types/account';
-
 import { useZodForm } from '@/hooks/use-zod-form';
-import CustomPhotoPicker from './custom-photo-picker';
+import { type ProfileInput, profileInputSchema } from '@/types/account';
+import type { ActionFailure } from '@/types/action';
 
 type CustomProfileFormProps = {
-  profile: Profile;
+  savedValues: ProfileInput;
   roleLabel: string;
 };
 
-const CustomProfileForm = ({ profile, roleLabel }: CustomProfileFormProps) => {
-  const { errors, getInputProps, handleSubmit } = useZodForm(profileInputSchema, {
-    full_name: profile.full_name,
-    contact_number: formatPhone(profile.contact_number),
-    email: profile.email,
-  });
+const CustomProfileForm = ({ savedValues, roleLabel }: CustomProfileFormProps) => {
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
+  const [isSaving, startSaving] = useTransition();
+  const { errors, getInputProps, handleSubmit } = useZodForm(profileInputSchema, savedValues);
+  const serverErrors = failure?.fieldErrors;
 
-  const handleValid = () => toast.success('Profile saved');
+  const save = (input: unknown) => {
+    setFailure(null);
+    startSaving(async () => {
+      const result = await saveProfile(input);
+
+      setFailure(result);
+      if (!result) toast.success('Profile saved');
+    });
+  };
+
+  const handleAction = (formData: FormData) => save(Object.fromEntries(formData));
 
   return (
     <CustomSection title="Profile">
-      <form noValidate onSubmit={handleSubmit(handleValid)} className="flex flex-col gap-6">
-        <CustomPhotoPicker name={profile.full_name} />
-        <CustomField id="profile-name" label="Full name" error={errors.full_name}>
-          <Input {...getInputProps('full_name')} autoComplete="name" />
+      <form noValidate action={handleAction} onSubmit={handleSubmit(save)} className="flex flex-col gap-6">
+        <CustomField id="profile-name" label="Full name" error={errors.name ?? serverErrors?.name}>
+          <Input {...getInputProps('name')} autoComplete="name" />
         </CustomField>
-        <CustomField id="profile-contact" label="Contact number" error={errors.contact_number}>
+        <CustomField
+          id="profile-contact"
+          label="Contact number"
+          error={errors.contact_number ?? serverErrors?.contact_number}
+        >
           <Input {...getInputProps('contact_number')} type="tel" autoComplete="tel" />
         </CustomField>
-        <CustomField id="profile-email" label="Email" error={errors.email}>
+        <CustomField id="profile-email" label="Email" error={errors.email ?? serverErrors?.email}>
           <Input {...getInputProps('email')} type="email" autoComplete="email" />
         </CustomField>
         <dl className="flex flex-col gap-1.5 text-sm">
@@ -44,8 +57,9 @@ const CustomProfileForm = ({ profile, roleLabel }: CustomProfileFormProps) => {
           <dd>{roleLabel}</dd>
           <dd className="text-xs text-muted-foreground">Only an Admin can change your role.</dd>
         </dl>
-        <Button type="submit" className="w-full md:w-fit">
-          Save profile
+        {failure && <CustomFormMessage message={failure.error} />}
+        <Button type="submit" disabled={isSaving} className="w-full md:w-fit">
+          {isSaving ? 'Saving…' : 'Save profile'}
         </Button>
       </form>
     </CustomSection>

@@ -1,58 +1,59 @@
 'use client';
 
-import { useState } from 'react';
+import { useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import { CalendarX2 } from 'lucide-react';
 
 import CustomDayPicker from '@/components/custom/custom-day-picker';
 import CustomEmptyState from '@/components/custom/custom-empty-state';
-import { formatDay, getWeekDates, getWeekStart } from '@/lib/coaching-dates';
-import { getDaySlots, hasOverlap, isAvailableOn } from '@/lib/coaching-slots';
-import { SAMPLE_TODAY } from '@/lib/format';
-import type { BookableCoach, MemberCoaching, TimeSlot } from '@/types/coaching';
+import { formatDay } from '@/lib/coaching-dates';
+import { toQueryString } from '@/lib/query';
+import { cn } from '@/lib/utils';
+import type { Coach } from '@/types/coaching';
 
+import { type BookingSlot, getDays, type PackSummary, pickDay } from '../_lib/booking';
 import CustomCoachPicker from './custom-coach-picker';
 import CustomMoreDates from './custom-more-dates';
 import CustomReserveDialog from './custom-reserve-dialog';
 import CustomTimeSlots from './custom-time-slots';
 
 type CustomBookSessionProps = {
-  coaching: MemberCoaching;
-  onReserve: (coach: BookableCoach, slot: TimeSlot) => void;
+  coaches: Coach[];
+  coach: Coach;
+  packs: PackSummary[];
+  slots: BookingSlot[];
+  day: string | undefined;
+  today: string;
+  now: string;
 };
 
-const CustomBookSession = ({ coaching, onReserve }: CustomBookSessionProps) => {
-  const [coachId, setCoachId] = useState(coaching.pack.coach_id);
-  const [date, setDate] = useState('2026-12-29');
-  const coach = coaching.coaches.find(({ id }) => id === coachId);
+const CustomBookSession = ({ coaches, coach, packs, slots, day, today, now }: CustomBookSessionProps) => {
+  const router = useRouter();
+  const [isLoading, startLoading] = useTransition();
+  const date = pickDay(slots, day, today);
+  const daySlots = slots.filter((slot) => slot.date === date);
 
-  if (!coach) return null;
+  const handleOpen = (coachId: string, nextDay: string | undefined) =>
+    startLoading(() =>
+      router.push(`/coaching${toQueryString({ coach: coachId, day: nextDay })}`, { scroll: false }),
+    );
 
-  const ownSessions = coaching.sessions.filter((session) => session.status === 'scheduled');
-  const taken = [...coach.taken, ...ownSessions];
-  const slots = getDaySlots(coach.availabilities, date).map((slot) => ({
-    ...slot,
-    isTaken: taken.some((other) => hasOverlap(other, slot)),
-  }));
-  const dates = getWeekDates(getWeekStart(date)).filter(
-    (option) =>
-      option === date ||
-      (option >= SAMPLE_TODAY && coach.availabilities.some((availability) => isAvailableOn(availability, option))),
-  );
+  const handleSelectDay = (nextDay: string) => handleOpen(coach.id, nextDay);
 
   return (
-    <div className="flex max-w-2xl flex-col gap-8">
-      <CustomCoachPicker coaches={coaching.coaches} selectedId={coachId} onSelect={setCoachId} />
+    <div aria-busy={isLoading} className={cn('flex max-w-2xl flex-col gap-8', isLoading && 'opacity-60')}>
+      <CustomCoachPicker coaches={coaches} selectedId={coach.id} onSelect={(id) => handleOpen(id, day)} />
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-medium">Day</h2>
-        <CustomDayPicker dates={dates} selectedDate={date} onSelect={setDate}>
-          <CustomMoreDates selectedDate={date} onSelect={setDate} />
+        <CustomDayPicker dates={getDays(slots, date)} selectedDate={date} onSelect={handleSelectDay}>
+          <CustomMoreDates selectedDate={date} today={today} onSelect={handleSelectDay} />
         </CustomDayPicker>
       </section>
       <section className="flex flex-col gap-3">
         <h2 aria-live="polite" className="text-sm font-medium">
           Open times on {formatDay(date)}
         </h2>
-        {slots.length === 0 && (
+        {daySlots.length === 0 && (
           <CustomEmptyState
             icon={CalendarX2}
             title="No open times on this day"
@@ -60,14 +61,9 @@ const CustomBookSession = ({ coaching, onReserve }: CustomBookSessionProps) => {
           />
         )}
         <CustomTimeSlots
-          slots={slots}
+          slots={daySlots}
           renderOpen={(slot, button) => (
-            <CustomReserveDialog
-              coach={coach}
-              slot={slot}
-              sessionsLeft={coaching.pack.sessions_left}
-              onReserve={() => onReserve(coach, slot)}
-            >
+            <CustomReserveDialog coach={coach} packs={packs} slot={slot} now={now}>
               {button}
             </CustomReserveDialog>
           )}

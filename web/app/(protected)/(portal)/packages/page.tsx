@@ -12,7 +12,7 @@ const PackagesPage = async () => {
 
   const packages = await packageData.list();
 
-  return <CustomPackageManager initialPackages={packages} />;
+  return <CustomPackageManager packages={packages} />;
 };
 
 export default PackagesPage;

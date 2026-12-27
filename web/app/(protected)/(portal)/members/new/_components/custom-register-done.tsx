@@ -4,62 +4,48 @@ import { CircleCheck } from 'lucide-react';
 import CustomDetailList from '@/components/custom/custom-detail-list';
 import CustomPanel from '@/components/custom/custom-panel';
 import { Button } from '@/components/ui/button';
-import { formatDate, formatPeso, formatPhone, SAMPLE_TODAY } from '@/lib/format';
-import type { MemberRegistration } from '@/types/member';
-import type { Package } from '@/types/package';
+import { formatPeso, formatPhone } from '@/lib/format';
 import type { PaymentMethod } from '@/types/payment-method';
 
+import { formatFullDate } from '../../_lib/format-date';
+import type { Registered } from '../_lib/use-register';
+
 type CustomRegisterDoneProps = {
-  registration: MemberRegistration;
-  selectedPackage: Package;
-  startsOn: string;
-  endsOn: string;
-  method: PaymentMethod;
+  registered: Registered;
+  today: string;
   receiverName: string;
   onRestart: () => void;
 };
 
-const SAMPLE_ACCOUNT_NUMBER = 'GYM-00413';
-
 const METHOD_LABELS = { cash: 'cash', gcash: 'GCash' } as const satisfies Record<PaymentMethod, string>;
 
-const formatFullDate = (date: string) => formatDate(date, { month: 'long', day: 'numeric', year: 'numeric' });
-
-const CustomRegisterDone = ({
-  registration,
-  selectedPackage,
-  startsOn,
-  endsOn,
-  method,
-  receiverName,
-  onRestart,
-}: CustomRegisterDoneProps) => {
-  const fullName = registration.full_name.trim();
-  const contactNumber = formatPhone(registration.contact_number.replace(/\D/g, ''));
-  const period =
-    startsOn > SAMPLE_TODAY
-      ? `${formatFullDate(startsOn)} to ${formatFullDate(endsOn)}`
-      : `active until ${formatFullDate(endsOn)}`;
+const CustomRegisterDone = ({ registered, today, receiverName, onRestart }: CustomRegisterDoneProps) => {
+  const { member, packageName, startsOn, method } = registered;
+  const firstName = member.name.split(/\s+/).at(0);
+  const contactNumber = formatPhone(registered.contactNumber.replace(/\D/g, ''));
+  const endDate = formatFullDate(member.membership_ends_on);
+  const period = startsOn > today ? `${formatFullDate(startsOn)} to ${endDate}` : `active until ${endDate}`;
 
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div className="flex min-w-0 flex-col gap-6">
         <CircleCheck aria-hidden="true" className="size-9 text-active" />
-        <h2 className="text-2xl font-semibold tracking-tight wrap-break-word">{fullName} is now a member</h2>
+        <h2 className="text-2xl font-semibold tracking-tight wrap-break-word">{member.name} is now a member</h2>
         <CustomDetailList
           className="font-medium"
           items={[
-            { label: 'Account number', value: SAMPLE_ACCOUNT_NUMBER },
-            { label: 'Membership', value: `${selectedPackage.name}, ${period}` },
+            { label: 'Account number', value: member.account_number },
+            { label: 'Membership', value: `${packageName}, ${period}` },
             {
               label: 'Paid',
-              value: `${formatPeso(selectedPackage.price)} ${METHOD_LABELS[method]}, received by ${receiverName}`,
+              value: `${formatPeso(member.amount)} ${METHOD_LABELS[method]}, received by ${receiverName}`,
             },
           ]}
         />
         <p className="text-sm text-muted-foreground">
-          {fullName.split(/\s+/).at(0)} can sign in with their contact number. A text with a link to set their password
-          was sent to {contactNumber}.
+          {member.is_password_link_sent
+            ? `${firstName} can sign in with their contact number. A text with a link to set their password was sent to ${contactNumber}.`
+            : `The text with a link to set their password couldn't be sent to ${contactNumber}. ${firstName} can't sign in until they get one.`}
         </p>
         <div className="flex flex-col gap-2 md:flex-row">
           <Button asChild>

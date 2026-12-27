@@ -3,15 +3,14 @@
 import { useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { ReceiptText } from 'lucide-react';
-import { toast } from 'sonner';
 import { z } from 'zod';
 
 import CustomEmptyState from '@/components/custom/custom-empty-state';
 import CustomStatRow from '@/components/custom/custom-stat-row';
 import { Button } from '@/components/ui/button';
 import { formatPeso } from '@/lib/format';
-import { SAMPLE_USERS } from '@/lib/navigation';
-import type { Payment, PaymentCancellation } from '@/types/payment';
+import type { PackageKind } from '@/types/package';
+import type { Payment } from '@/types/payment';
 
 import { fromCentavos } from '../_lib/money';
 import { summarizePayments } from '../_lib/payment-summary';
@@ -25,20 +24,18 @@ const pageSchema = z.coerce.number().int().min(1).catch(1);
 
 type CustomPaymentScreenProps = {
   payments: Payment[];
+  packageKinds: Partial<Record<string, PackageKind>>;
+  isAdmin: boolean;
 };
 
 const formatCentavos = (centavos: number) => formatPeso(fromCentavos(centavos));
 
-const CustomPaymentScreen = ({ payments: initialPayments }: CustomPaymentScreenProps) => {
+const CustomPaymentScreen = ({ payments, packageKinds, isAdmin }: CustomPaymentScreenProps) => {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [cancellations, setCancellations] = useState<Record<string, PaymentCancellation>>({});
   const [selected, setSelected] = useState<Payment | null>(null);
 
-  const payments = initialPayments.map((payment) => ({
-    ...payment,
-    cancellation: cancellations[payment.id] ?? payment.cancellation,
-  }));
+  const passwordNote = `Cancelling a payment needs ${isAdmin ? 'your' : "the Admin's"} password and a reason.`;
   const summary = summarizePayments(payments);
   const pageCount = Math.max(1, Math.ceil(payments.length / PAGE_SIZE));
   const page = Math.min(pageSchema.parse(searchParams.get('page')), pageCount);
@@ -46,14 +43,6 @@ const CustomPaymentScreen = ({ payments: initialPayments }: CustomPaymentScreenP
 
   const goToPage = (nextPage: number) =>
     window.history.pushState(null, '', nextPage === 1 ? pathname : `${pathname}?page=${nextPage}`);
-
-  const handleConfirm = (payment: Payment, reason: string) => {
-    setCancellations({ ...cancellations, [payment.id]: { cancelled_by: SAMPLE_USERS.admin.name, reason } });
-    setSelected(null);
-    toast.success('Payment cancelled', {
-      description: `${formatPeso(payment.amount)} from ${payment.payer_name} is no longer counted.`,
-    });
-  };
 
   return (
     <>
@@ -81,8 +70,7 @@ const CustomPaymentScreen = ({ payments: initialPayments }: CustomPaymentScreenP
           <CustomPaymentCards payments={visible} onCancel={setSelected} />
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <p className="text-sm text-muted-foreground">
-              Showing {visible.length} of {payments.length}. Cancelling a payment needs the Admin&apos;s password and a
-              reason.
+              Showing {visible.length} of {payments.length}. {passwordNote}
             </p>
             <nav aria-label="Payment pages" className="flex gap-2 *:flex-1 md:*:flex-none">
               <Button variant="secondary" disabled={page === 1} onClick={() => goToPage(page - 1)}>
@@ -98,7 +86,8 @@ const CustomPaymentScreen = ({ payments: initialPayments }: CustomPaymentScreenP
       {selected && (
         <CustomPaymentCancelDialog
           payment={selected}
-          onConfirm={(reason) => handleConfirm(selected, reason)}
+          kind={packageKinds[selected.package_id]}
+          isAdmin={isAdmin}
           onClose={() => setSelected(null)}
         />
       )}

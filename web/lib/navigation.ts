@@ -21,10 +21,3 @@ export const formatRoles = (roles: readonly Role[]): string =>
   ROLES.filter((role) => roles.includes(role))
     .map((role) => ROLE_LABELS[role])
     .join(', ');
-
-export const SAMPLE_USERS = {
-  admin: { name: 'Art Lisboa', label: 'Admin' },
-  staff: { name: 'Bea Cruz', label: 'Staff' },
-  coach: { name: 'Paolo Ramos', label: 'Coach' },
-  member: { name: 'Maria Santos', label: 'Member' },
-} as const satisfies Record<Role, { name: string; label: string }>;

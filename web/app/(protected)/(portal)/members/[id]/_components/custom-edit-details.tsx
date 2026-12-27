@@ -13,22 +13,22 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import type { Member, MemberDetails } from '@/types/member';
+import type { MemberDetails } from '@/types/member';
 
 import CustomEditDetailsForm from './custom-edit-details-form';
 
 type CustomEditDetailsProps = {
-  member: Member;
-  onSave: (details: MemberDetails) => void;
+  memberId: string;
+  details: MemberDetails;
+  today: string;
 };
 
-const CustomEditDetails = ({ member, onSave }: CustomEditDetailsProps) => {
+const CustomEditDetails = ({ memberId, details, today }: CustomEditDetailsProps) => {
   const [isOpen, setIsOpen] = useState(false);
 
-  const handleSave = (details: MemberDetails) => {
-    onSave(details);
+  const handleSaved = (name: string) => {
     setIsOpen(false);
-    toast.success('Details saved', { description: `${details.full_name}. Saved with your name.` });
+    toast.success('Details saved', { description: `${name}. Saved with your name.` });
   };
 
   return (
@@ -41,10 +41,10 @@ const CustomEditDetails = ({ member, onSave }: CustomEditDetailsProps) => {
       </DialogTrigger>
       <DialogContent className="max-h-dvh overflow-y-auto sm:max-w-xl md:p-6">
         <DialogHeader>
-          <DialogTitle className="text-lg font-semibold">Edit {member.full_name.split(' ').at(0)}&apos;s details</DialogTitle>
+          <DialogTitle className="text-lg font-semibold">Edit {details.name.split(' ').at(0)}&apos;s details</DialogTitle>
           <DialogDescription className="sr-only">Changes are saved with your name.</DialogDescription>
         </DialogHeader>
-        <CustomEditDetailsForm member={member} onSave={handleSave} />
+        <CustomEditDetailsForm memberId={memberId} details={details} today={today} onSaved={handleSaved} />
       </DialogContent>
     </Dialog>
   );

@@ -1,80 +1,103 @@
-'use client';
-
-import { useState } from 'react';
+import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 
-import { SAMPLE_TODAY } from '@/lib/format';
-import type { MessengerSettings } from '@/types/messenger';
+import {
+  connectMessengerPage,
+  disconnectMessengerPage,
+  saveMessengerAnswers,
+  saveMessengerHandover,
+  switchMessengerBot,
+} from '@/actions/messenger';
+import type { ActionFailure } from '@/types/action';
+import type { MessengerAnswers, MessengerConnectForm, MessengerHandover } from '@/types/messenger';
 
 export type SetupStep = 1 | 2 | 3 | 4;
 
 type View = { kind: 'setup' | 'edit'; step: SetupStep } | { kind: 'overview' };
 
-export const useMessengerSetup = (initialSettings: MessengerSettings, pageName: string) => {
-  const [settings, setSettings] = useState(initialSettings);
-  const [draft, setDraft] = useState(initialSettings);
-  const [view, setView] = useState<View>({ kind: 'setup', step: 1 });
-  const [isOn, setIsOn] = useState(false);
-  const [testedOn, setTestedOn] = useState<string>();
+const OVERVIEW: View = { kind: 'overview' };
+const FIRST_STEP: View = { kind: 'setup', step: 1 };
+
+export const useMessengerSetup = (isConnected: boolean) => {
+  const [openView, setOpenView] = useState<View>(isConnected ? OVERVIEW : FIRST_STEP);
   const [hasMoved, setHasMoved] = useState(false);
+  const [failure, setFailure] = useState<ActionFailure | null>(null);
+  const [isPending, startTransition] = useTransition();
+  const view = isConnected ? openView : FIRST_STEP;
 
   const show = (next: View) => {
     setHasMoved(true);
-    setView(next);
+    setFailure(null);
+    setOpenView(next);
   };
 
-  const finish = (shouldTurnOn: boolean) => {
-    setSettings(draft);
-    setIsOn(shouldTurnOn);
-    show({ kind: 'overview' });
+  const run = (write: () => Promise<ActionFailure | null>, onSaved: () => void) =>
+    startTransition(async () => {
+      const nextFailure = await write();
 
-    if (shouldTurnOn) {
-      toast.success('The bot is on', { description: 'Sample data. Nothing is sent to Facebook.' });
+      setFailure(nextFailure);
+
+      if (!nextFailure) onSaved();
+    });
+
+  const showSaved = (nextStep: SetupStep) => {
+    if (view.kind === 'setup') {
+      show({ kind: 'setup', step: nextStep });
       return;
     }
 
-    toast.info('The bot is still off', { description: 'Turn it on here when you are ready.' });
+    show(OVERVIEW);
+    toast.success('Bot settings saved');
   };
 
   return {
-    settings,
-    draft,
     view,
-    isOn,
-    testedOn,
     hasMoved,
-    changeDraft: (change: Partial<MessengerSettings>) => setDraft((current) => ({ ...current, ...change })),
+    failure,
+    isPending,
     goToStep: (step: SetupStep) => show({ kind: 'setup', step }),
-    connect: () => {
-      show({ kind: 'setup', step: 2 });
-      toast.success(`${pageName} connected`, { description: 'Sample data. Nothing was sent to Facebook.' });
-    },
-    finish,
-    startEdit: (step: SetupStep) => {
-      setDraft(settings);
-      show({ kind: 'edit', step });
-    },
-    cancelEdit: () => {
-      setDraft(settings);
-      show({ kind: 'overview' });
-    },
-    saveEdit: () => {
-      setSettings(draft);
-      show({ kind: 'overview' });
-      toast.success('Bot settings saved');
-    },
-    markTested: () => setTestedOn(SAMPLE_TODAY),
-    toggleBot: (next: boolean) => {
-      setIsOn(next);
-      toast.success(next ? 'The bot is on' : 'The bot is off', {
-        description: next ? 'It answers new messages.' : 'Staff answer everything from the Facebook Page inbox.',
-      });
-    },
-    disconnect: () => {
-      setIsOn(false);
-      setDraft(settings);
-      show({ kind: 'setup', step: 1 });
-      toast.success(`${pageName} disconnected`, { description: 'Your settings are kept if you connect again.' });
-    },
+    startEdit: (step: SetupStep) => show({ kind: 'edit', step }),
+    showOverview: () => show(OVERVIEW),
+    clearFailure: () => setFailure(null),
+    connect: (page: MessengerConnectForm) =>
+      run(
+        () => connectMessengerPage(page),
+        () => {
+          show({ kind: 'setup', step: 2 });
+          toast.success(`${page.page_name} saved`, { description: 'The bot is off until you test it and turn it on.' });
+        },
+      ),
+    saveAnswers: (answers: MessengerAnswers) => run(() => saveMessengerAnswers(answers), () => showSaved(3)),
+    saveHandover: (handover: MessengerHandover) => run(() => saveMessengerHandover(handover), () => showSaved(4)),
+    turnOn: () =>
+      run(
+        () => switchMessengerBot(true),
+        () => {
+          show(OVERVIEW);
+          toast.success('The bot is on');
+        },
+      ),
+    toggleBot: (isEnabled: boolean) =>
+      startTransition(async () => {
+        const nextFailure = await switchMessengerBot(isEnabled);
+
+        if (nextFailure) {
+          toast.error(isEnabled ? "Couldn't turn on the bot" : "Couldn't turn off the bot", {
+            description: nextFailure.error,
+            duration: Infinity,
+          });
+          return;
+        }
+
+        toast.success(isEnabled ? 'The bot is on' : 'The bot is off');
+      }),
+    disconnect: (pageName: string, password: string) =>
+      run(
+        () => disconnectMessengerPage({ password }),
+        () => {
+          show(FIRST_STEP);
+          toast.success(`${pageName} disconnected`, { description: 'Your settings are kept if you connect again.' });
+        },
+      ),
   };
 };

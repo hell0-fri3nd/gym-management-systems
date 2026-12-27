@@ -1,31 +1,30 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Calendar as CalendarIcon } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { formatDate, SAMPLE_TODAY } from '@/lib/format';
+import { formatDate } from '@/lib/format';
 import { formatMonthLabel } from '@/lib/report-copy';
 import type { ReportFilters } from '@/types/report';
 
 import { getReportHref } from '../_lib/report-url';
+import CustomReportMonths from './custom-report-months';
 
 type CustomReportDatePickerProps = {
   filters: ReportFilters;
+  today: string;
 };
-
-const MONTHS = [SAMPLE_TODAY, '2026-11-30', '2026-10-31'];
 
 const toLocalDate = (date: string) => new Date(`${date}T00:00:00`);
 
 const toIsoDate = (date: Date) =>
   [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
 
-const CustomReportDatePicker = ({ filters }: CustomReportDatePickerProps) => {
+const CustomReportDatePicker = ({ filters, today }: CustomReportDatePickerProps) => {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const isDay = filters.period === 'day';
@@ -50,34 +49,16 @@ const CustomReportDatePicker = ({ filters }: CustomReportDatePickerProps) => {
         {isDay ? (
           <Calendar
             mode="single"
-            today={toLocalDate(SAMPLE_TODAY)}
+            today={toLocalDate(today)}
             defaultMonth={toLocalDate(filters.date)}
+            endMonth={toLocalDate(today)}
             selected={toLocalDate(filters.date)}
-            disabled={{ after: toLocalDate(SAMPLE_TODAY) }}
+            disabled={{ after: toLocalDate(today) }}
             onSelect={handleSelect}
             className="[--cell-size:--spacing(11)]"
           />
         ) : (
-          <ul className="flex flex-col gap-1">
-            {MONTHS.map((month) => {
-              const isCurrent = month.slice(0, 7) === filters.date.slice(0, 7);
-
-              return (
-                <li key={month}>
-                  <Button asChild variant={isCurrent ? 'secondary' : 'ghost'} className="w-full justify-start">
-                    <Link
-                      href={getReportHref({ ...filters, date: month })}
-                      scroll={false}
-                      aria-current={isCurrent ? 'true' : undefined}
-                      onClick={() => setIsOpen(false)}
-                    >
-                      {formatMonthLabel(month)}
-                    </Link>
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
+          <CustomReportMonths filters={filters} today={today} onSelect={() => setIsOpen(false)} />
         )}
       </PopoverContent>
     </Popover>

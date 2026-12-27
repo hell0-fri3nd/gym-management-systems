@@ -1,8 +1,9 @@
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { formatGymTime } from '@/lib/clock';
 import type { Payment } from '@/types/payment';
 
-import { formatTime, METHOD_LABELS } from '../_lib/payment-format';
+import { getPersonName, METHOD_LABELS } from '../_lib/payment-format';
 import CustomPaymentAmount from './custom-payment-amount';
 import CustomPaymentItem from './custom-payment-item';
 
@@ -31,22 +32,22 @@ const CustomPaymentTable = ({ payments, onCancel }: CustomPaymentTableProps) => 
       <TableBody>
         {payments.map((payment) => (
           <TableRow key={payment.id}>
-            <TableCell className="py-3 pl-0 tabular-nums">{formatTime(payment.paid_at)}</TableCell>
-            <TableCell className="py-3 font-medium whitespace-normal">{payment.payer_name}</TableCell>
+            <TableCell className="py-3 pl-0 tabular-nums">{formatGymTime(payment.created_at)}</TableCell>
+            <TableCell className="py-3 font-medium whitespace-normal">{getPersonName(payment)}</TableCell>
             <TableCell className="max-w-56 py-3 whitespace-normal">
               <CustomPaymentItem payment={payment} />
             </TableCell>
             <TableCell className="py-3">{METHOD_LABELS[payment.method]}</TableCell>
-            <TableCell className="py-3 whitespace-normal">{payment.received_by}</TableCell>
+            <TableCell className="py-3 whitespace-normal">{payment.received_by_name ?? '—'}</TableCell>
             <TableCell className="py-3">
               <CustomPaymentAmount payment={payment} />
             </TableCell>
             <TableCell className="py-3 pr-0 text-right">
-              {!payment.cancellation && (
+              {!payment.cancelled_at && (
                 <Button
                   variant="secondary"
                   size="sm"
-                  aria-label={`Cancel payment from ${payment.payer_name}`}
+                  aria-label={`Cancel payment from ${getPersonName(payment)}`}
                   onClick={() => onCancel(payment)}
                 >
                   Cancel

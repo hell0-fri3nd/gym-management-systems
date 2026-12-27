@@ -6,11 +6,13 @@ import { QrCode, Search, UserPlus } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useLiveRefresh } from '@/hooks/use-live-refresh';
 import { formatPeso } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import type { CheckInMember, CheckInOverview } from '@/types/check-in';
+import type { Desk, MemberSearch } from '@/types/check-in';
 
-import { type DayPassGuest, useCheckIn } from '../_lib/use-check-in';
+import type { DayPassRequest, DeskMember } from '../_lib/check-in-result';
+import { useCheckIn } from '../_lib/use-check-in';
 import { useCheckInUrl } from '../_lib/use-check-in-url';
 import CustomCheckInDayPassDialog from './custom-check-in-day-pass-dialog';
 import CustomCheckInDoneList from './custom-check-in-done-list';
@@ -22,51 +24,59 @@ import CustomCheckInWalkInForm from './custom-check-in-walk-in-form';
 import CustomCheckInWalkInLists from './custom-check-in-walk-in-lists';
 
 type CustomCheckInScreenProps = {
-  overview: CheckInOverview;
+  desk: Desk;
+  search: MemberSearch;
+  today: string;
 };
 
-const CustomCheckInScreen = ({ overview }: CustomCheckInScreenProps) => {
-  const { tab, query, changeTab, changeQuery } = useCheckInUrl();
-  const [dayPassGuest, setDayPassGuest] = useState<DayPassGuest | null>(null);
-  const [formNumber, setFormNumber] = useState(1);
-  const { state, showResult, checkIn, tryCheckIn, undoCheckIn, refuseMismatch, recordDayPass, checkOut } =
-    useCheckIn(overview);
+const CustomCheckInScreen = ({
+  desk: { waiting, done, day_passes: dayPasses, paid_person_ids: paidPersonIds },
+  search,
+  today,
+}: CustomCheckInScreenProps) => {
+  useLiveRefresh('/check-in/events');
 
-  const dayPassPrice = formatPeso(overview.day_pass_price);
-  const memberResult = state.result?.type === 'walk_in' ? null : state.result;
-  const walkInResult = state.result?.type === 'walk_in' ? state.result : null;
-  const hasResult = tab === 'search' ? memberResult !== null : walkInResult !== null;
+  const { tab, query, changeTab, changeQuery } = useCheckInUrl();
+  const [dayPassRequest, setDayPassRequest] = useState<DayPassRequest | null>(null);
+  const [formNumber, setFormNumber] = useState(1);
+  const desk = useCheckIn(done);
+  const { result, isPending, setResult } = desk;
+
+  const onlyDayPass = dayPasses.length === 1 ? dayPasses.at(0) : undefined;
+  const walkInEntry = result?.type === 'walk_in' ? result.entry : null;
+  const memberResult = result && result.type !== 'walk_in' ? result : null;
+  const hasResult = tab === 'search' ? memberResult !== null : walkInEntry !== null;
 
   const handleQueryChange = (nextQuery: string) => {
     changeQuery(nextQuery);
-    if (memberResult) showResult(null);
+    if (memberResult) setResult(null);
   };
 
   const handleTabChange = (nextTab: string) => {
-    showResult(null);
+    setResult(null);
     changeTab(nextTab);
   };
 
-  const handleCheckIn = (member: CheckInMember) => {
-    handleQueryChange('');
-    tryCheckIn(member);
+  const handleCheckIn = (member: DeskMember) => {
+    changeQuery('');
+    desk.tryCheckIn(member);
   };
 
-  const handleShowExpired = (member: CheckInMember) => {
-    handleQueryChange('');
-    showResult({ type: 'expired', member });
+  const handleShowExpired = (member: DeskMember) => {
+    changeQuery('');
+    setResult({ type: 'expired', member, visitId: null });
   };
 
   const handleNextWalkIn = () => {
     setFormNumber(formNumber + 1);
-    showResult(null);
+    setResult(null);
   };
 
   return (
     <div className="flex flex-col gap-8 **:data-[slot=button]:min-h-11! **:data-[slot=input]:min-h-11!">
       <div className="-mt-4 flex flex-col items-start gap-4 md:flex-row md:items-center">
         <p className="text-sm text-muted-foreground tabular-nums">
-          {state.checkedInCount} checked in today, {state.waiting.length} waiting for you
+          {done.length} checked in today, {waiting.length} waiting for you
         </p>
         <Button variant="secondary" asChild>
           <Link href="/qr">
@@ -93,68 +103,69 @@ const CustomCheckInScreen = ({ overview }: CustomCheckInScreenProps) => {
           </TabsList>
           <TabsContent value="search">
             <CustomCheckInSearch
-              members={state.members}
+              search={search}
               query={query}
+              today={today}
+              isPending={isPending}
               onQueryChange={handleQueryChange}
               onCheckIn={handleCheckIn}
               onShowExpired={handleShowExpired}
             />
           </TabsContent>
           <TabsContent value="walk-in">
-            <CustomCheckInWalkInForm
-              key={formNumber}
-              dayPassPrice={dayPassPrice}
-              knownGuests={overview.known_guests}
-              openNumbers={state.walkIns.filter((visit) => !visit.checked_out_at).map((visit) => visit.contact_number)}
-              onSubmit={(guest, method) => recordDayPass(guest, method, true)}
-            />
+            <CustomCheckInWalkInForm key={formNumber} dayPasses={dayPasses} onSubmit={desk.registerWalkIn} />
           </TabsContent>
         </div>
         <div className={cn('flex min-w-0 flex-col gap-8', hasResult && 'max-lg:order-first')}>
           {tab === 'search' && memberResult && (
             <CustomCheckInResult
               result={memberResult}
-              dayPassPrice={dayPassPrice}
-              onClose={() => showResult(null)}
-              onUndo={undoCheckIn}
-              onCheckIn={checkIn}
-              onDayPass={({ name, contact_number }) =>
-                setDayPassGuest({ name, contactNumber: contact_number, person: 'member' })
-              }
-              onRefuse={refuseMismatch}
+              desk={desk}
+              today={today}
+              paidPersonIds={paidPersonIds}
+              onDayPass={setDayPassRequest}
             />
           )}
           {tab === 'search' && !memberResult && (
             <>
               <CustomCheckInWaitingList
-                visits={state.waiting}
-                dayPassPrice={dayPassPrice}
-                onDayPass={setDayPassGuest}
-                onCheckOut={checkOut}
-                onShow={showResult}
+                visits={waiting}
+                desk={desk}
+                today={today}
+                dayPassPrice={onlyDayPass ? formatPeso(onlyDayPass.price) : null}
+                paidPersonIds={paidPersonIds}
+                onDayPass={setDayPassRequest}
               />
-              <CustomCheckInDoneList visits={state.done} />
+              <CustomCheckInDoneList visits={done} today={today} />
             </>
           )}
           {tab === 'walk-in' && (
             <>
-              {walkInResult && (
-                <CustomCheckInWalkInDone result={walkInResult} dayPassPrice={dayPassPrice} onNext={handleNextWalkIn} />
+              {walkInEntry && (
+                <CustomCheckInWalkInDone
+                  entry={walkInEntry}
+                  isPending={isPending}
+                  onNext={handleNextWalkIn}
+                  onUndo={() =>
+                    desk.undo(
+                      walkInEntry.visit.id,
+                      'Check-in undone',
+                      `${walkInEntry.visit.name} is not checked in. Their day pass can still be used today.`,
+                    )
+                  }
+                />
               )}
-              <CustomCheckInWalkInLists walkIns={state.walkIns} onCheckOut={checkOut} />
+              <CustomCheckInWalkInLists visits={done} isPending={isPending} onCheckOut={desk.checkOut} />
             </>
           )}
         </div>
       </Tabs>
-      {dayPassGuest && (
+      {dayPassRequest && (
         <CustomCheckInDayPassDialog
-          name={dayPassGuest.name}
-          dayPassPrice={dayPassPrice}
-          onClose={() => setDayPassGuest(null)}
-          onConfirm={(method) => {
-            recordDayPass(dayPassGuest, method, false);
-            setDayPassGuest(null);
-          }}
+          request={dayPassRequest}
+          dayPasses={dayPasses}
+          onClose={() => setDayPassRequest(null)}
+          onConfirm={desk.payDayPass}
         />
       )}
     </div>

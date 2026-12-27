@@ -5,7 +5,7 @@ import Link from 'next/link';
 
 import { Button } from '@/components/ui/button';
 import { getFieldErrors } from '@/lib/validation';
-import { type MemberDetails, type MemberRegistration, memberRegistrationSchema } from '@/types/member';
+import { createMemberRegistrationSchema, type MemberDetails, type MemberRegistration } from '@/types/member';
 
 import CustomDetailField from '../../_components/custom-detail-field';
 import CustomPhotoButton from '../../_components/custom-photo-button';
@@ -15,14 +15,15 @@ import CustomConsentField from './custom-consent-field';
 
 type CustomRegisterDetailsProps = {
   values: MemberRegistration;
+  today: string;
   onChange: (values: MemberRegistration) => void;
   onContinue: () => void;
 };
 
-const CustomRegisterDetails = ({ values, onChange, onContinue }: CustomRegisterDetailsProps) => {
+const CustomRegisterDetails = ({ values, today, onChange, onContinue }: CustomRegisterDetailsProps) => {
   const [hasSubmitted, setHasSubmitted] = useState(false);
 
-  const result = memberRegistrationSchema.safeParse(values);
+  const result = createMemberRegistrationSchema(today).safeParse(values);
   const currentErrors = result.success ? {} : getFieldErrors(result.error);
   const errors: Record<string, string> = hasSubmitted ? currentErrors : {};
 
@@ -42,7 +43,7 @@ const CustomRegisterDetails = ({ values, onChange, onContinue }: CustomRegisterD
     onContinue();
   };
 
-  const fieldProps = { values, errors, onChange: handleFieldChange };
+  const fieldProps = { values, errors, onChange: handleFieldChange, today };
 
   return (
     <form noValidate onSubmit={handleSubmit} className="flex min-w-0 flex-col gap-6">
@@ -56,7 +57,7 @@ const CustomRegisterDetails = ({ values, onChange, onContinue }: CustomRegisterD
         </div>
       </div>
       <div className="grid grid-cols-1 gap-x-4 gap-y-6 md:grid-cols-2">
-        <CustomDetailField {...fieldProps} name="full_name" label="Full name" className="md:col-span-2" />
+        <CustomDetailField {...fieldProps} name="name" label="Full name" className="md:col-span-2" />
         <CustomDetailField
           {...fieldProps}
           name="contact_number"
@@ -72,7 +73,7 @@ const CustomRegisterDetails = ({ values, onChange, onContinue }: CustomRegisterD
         <CustomDetailField {...fieldProps} name="emergency_contact_number" label="Contact number" />
       </fieldset>
       <CustomConsentField
-        firstName={values.full_name.trim().split(/\s+/).at(0) || 'The member'}
+        firstName={values.name.trim().split(/\s+/).at(0) || 'The member'}
         isChecked={values.has_consented}
         onChange={(hasConsented) => onChange({ ...values, has_consented: hasConsented })}
         error={errors.has_consented}

@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 
 import { memberData } from '@/data/member';
+import { getGymToday } from '@/lib/clock';
 import { requireRole } from '@/lib/session';
 
 import CustomMemberProfile from '../_components/custom-member-profile';
@@ -15,7 +16,7 @@ const MemberLayout = async ({ children, params }: LayoutProps<'/members/[id]'>) 
 
   return (
     <>
-      <CustomMemberProfile key={member.id} member={member} />
+      <CustomMemberProfile member={member} today={getGymToday()} />
       {children}
     </>
   );

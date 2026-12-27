@@ -2,15 +2,16 @@ import { CalendarX } from 'lucide-react';
 
 import CustomEmptyState from '@/components/custom/custom-empty-state';
 import CustomSection from '@/components/custom/custom-section';
-import { formatDate, formatLongDate, SAMPLE_TODAY } from '@/lib/format';
-import type { MemberVisit } from '@/types/member';
+import { formatGymTime, toGymDate } from '@/lib/clock';
+import { formatDate } from '@/lib/format';
+import type { MemberVisit, MemberVisitPage } from '@/types/member';
 
+import CustomRecordPagination from '../../_components/custom-record-pagination';
 import CustomRecordTable from '../../_components/custom-record-table';
-import { formatGymTime, getGymDate } from '../../_lib/format-visit';
 
 type CustomMemberAttendanceProps = {
-  visits: MemberVisit[];
-  total: number;
+  list: MemberVisitPage;
+  getHref: (page: number) => string;
 };
 
 const COLUMNS = [
@@ -22,28 +23,30 @@ const COLUMNS = [
 
 const METHOD_LABELS = {
   app: 'App',
-  form: 'Attendance page',
+  qr_form: 'Attendance page',
   staff: 'By name',
 } as const satisfies Record<MemberVisit['method'], string>;
 
-const formatMethod = ({ method, handled_by: handledBy }: MemberVisit) =>
-  handledBy ? `${METHOD_LABELS[method]}, ${handledBy}` : METHOD_LABELS[method];
+const formatVisitDate = (instant: string) =>
+  formatDate(toGymDate(instant), { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 
-const CustomMemberAttendance = ({ visits, total }: CustomMemberAttendanceProps) => (
-  <CustomSection
-    title={formatDate(SAMPLE_TODAY, { month: 'long', year: 'numeric' })}
-    action={`${total} ${total === 1 ? 'visit' : 'visits'}`}
-  >
-    {visits.length > 0 ? (
+const formatMethod = ({ method, handled_by: handledBy }: MemberVisit) =>
+  handledBy ? `${METHOD_LABELS[method]}, ${handledBy.name}` : METHOD_LABELS[method];
+
+const CustomMemberAttendance = ({ list, getHref }: CustomMemberAttendanceProps) => (
+  <CustomSection title="Visits" action={`${list.total} ${list.total === 1 ? 'visit' : 'visits'}`}>
+    {list.items.length > 0 ? (
       <>
         <CustomRecordTable
           label="Visits"
           columns={COLUMNS}
-          rows={visits.map((visit) => ({
+          rows={list.items.map((visit) => ({
             id: visit.id,
             cells: {
-              date: formatLongDate(getGymDate(visit.checked_in_at)),
-              checked_in: <span className="tabular-nums">{formatGymTime(visit.checked_in_at)}</span>,
+              date: visit.checked_in_at ? formatVisitDate(visit.checked_in_at) : '—',
+              checked_in: (
+                <span className="tabular-nums">{visit.checked_in_at ? formatGymTime(visit.checked_in_at) : '—'}</span>
+              ),
               checked_out: visit.checked_out_at ? (
                 <span className="tabular-nums">{formatGymTime(visit.checked_out_at)}</span>
               ) : (
@@ -53,9 +56,8 @@ const CustomMemberAttendance = ({ visits, total }: CustomMemberAttendanceProps) 
             },
           }))}
         />
-        <p className="text-sm text-muted-foreground">
-          Showing {visits.length} of {total}. Visits left open close by themselves at closing time.
-        </p>
+        <p className="text-sm text-muted-foreground">Visits left open close by themselves at closing time.</p>
+        <CustomRecordPagination list={list} getHref={getHref} />
       </>
     ) : (
       <CustomEmptyState icon={CalendarX} title="No visits yet" hint="Visits show up here after a check-in." />

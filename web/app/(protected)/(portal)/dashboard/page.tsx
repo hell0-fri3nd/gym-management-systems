@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { z } from 'zod';
 
 import { dashboardData } from '@/data/dashboard';
+import { notificationData } from '@/data/notification';
+import { visitData } from '@/data/visit';
 import { getDashboardView } from '@/lib/navigation';
 import { requireRole } from '@/lib/session';
 
@@ -15,7 +17,7 @@ export const metadata: Metadata = { title: 'Dashboard' };
 const searchSchema = z.object({ view: z.string().optional().catch(undefined) });
 
 const DashboardPage = async ({ searchParams }: PageProps<'/dashboard'>) => {
-  const { roles } = await requireRole('/dashboard');
+  const { name, roles } = await requireRole('/dashboard');
   const { view: requestedView } = searchSchema.parse(await searchParams);
   const view = getDashboardView(requestedView, roles);
 
@@ -31,7 +33,13 @@ const DashboardPage = async ({ searchParams }: PageProps<'/dashboard'>) => {
     return <CustomStaffDashboard dashboard={await dashboardData.getStaff()} />;
   }
 
-  return <CustomMemberDashboard dashboard={await dashboardData.getMember()} />;
+  const [dashboard, { renewal_notice: renewalNotice }, visit] = await Promise.all([
+    dashboardData.getMember(),
+    notificationData.get(),
+    visitData.findOwn(),
+  ]);
+
+  return <CustomMemberDashboard name={name} dashboard={dashboard} renewalNotice={renewalNotice} visit={visit} />;
 };
 
 export default DashboardPage;

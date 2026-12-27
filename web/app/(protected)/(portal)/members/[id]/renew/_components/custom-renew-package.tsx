@@ -5,30 +5,30 @@ import Link from 'next/link';
 
 import CustomPackagePicker from '@/components/custom/custom-package-picker';
 import { Button } from '@/components/ui/button';
-import type { Member } from '@/types/member';
 import type { Package } from '@/types/package';
 
+import type { RenewalMember } from '../_lib/renewal-member';
 import CustomRenewMember from './custom-renew-member';
 
 type CustomRenewPackageProps = {
-  member: Member;
+  member: RenewalMember;
+  today: string;
   packages: Package[];
   packageId: string;
   onPackageChange: (packageId: string) => void;
   startsOn: string;
   onStartsOnChange: (startsOn: string) => void;
   earliestStart: string;
+  lastPackageId?: string;
+  startsHint: string;
   startsError?: string;
   endsOn?: string;
   onContinue: () => void;
 };
 
-const EXPIRED_HINT =
-  "Today, because the last membership already ended. For a member who hasn't expired yet, it starts the day after the current one ends, so no days are lost.";
-const CURRENT_HINT = 'The day after the current membership ends, so no days are lost.';
-
 const CustomRenewPackage = ({
   member,
+  today,
   startsError,
   endsOn,
   onContinue,
@@ -51,11 +51,9 @@ const CustomRenewPackage = ({
 
   return (
     <form noValidate onSubmit={handleSubmit} className="flex min-w-0 flex-col gap-8">
-      <CustomRenewMember member={member} />
+      <CustomRenewMember member={member} today={today} />
       <CustomPackagePicker
         {...pickerProps}
-        lastPackageId={member.package_id}
-        startsHint={member.status === 'expired' ? EXPIRED_HINT : CURRENT_HINT}
         startsError={hasSubmitted ? startsError : undefined}
         endsOn={endsOn}
       />

@@ -4,25 +4,22 @@ import { SearchX } from 'lucide-react';
 import CustomEmptyState from '@/components/custom/custom-empty-state';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import type { ActivityEntry, ActivityFilters } from '@/types/account';
 
-import CustomActivityFilters from './custom-activity-filters';
+import type { ActivityRow } from '../_lib/activity';
 
 type CustomActivityLogProps = {
-  entries: ActivityEntry[];
-  filters: ActivityFilters;
+  entries: ActivityRow[];
 };
 
 const COLUMNS = ['When', 'Who', 'What', 'Details'] as const;
 
-const CustomActivityLog = ({ entries, filters }: CustomActivityLogProps) => (
-  <section aria-label="Activity log" className="flex min-w-0 flex-col gap-4">
-    <CustomActivityFilters filters={filters} />
+const CustomActivityLog = ({ entries }: CustomActivityLogProps) => (
+  <>
     {entries.length === 0 && (
       <CustomEmptyState
         icon={SearchX}
         title="No activity matches"
-        hint="Try another name or action."
+        hint="Try another person, result or day."
         action={
           <Button asChild variant="secondary">
             <Link href="/staff-accounts?tab=activity">Clear filters</Link>
@@ -69,8 +66,7 @@ const CustomActivityLog = ({ entries, filters }: CustomActivityLogProps) => (
         </ul>
       </>
     )}
-    <p className="text-xs text-muted-foreground">The log can&apos;t be edited or deleted, not even by an Admin.</p>
-  </section>
+  </>
 );
 
 export default CustomActivityLog;

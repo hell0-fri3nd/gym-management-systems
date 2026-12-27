@@ -1,34 +1,42 @@
 import { CalendarCheck, Flame, TrendingUp } from 'lucide-react';
 
-import { formatDate } from '@/lib/format';
+import { addDays, formatDate } from '@/lib/format';
 import type { VisitSummary } from '@/types/visit';
 
 type CustomVisitStatsProps = {
   summary: VisitSummary;
+  today: string;
 };
 
-const compareMonths = (summary: VisitSummary) => {
-  const difference = summary.month_count - summary.previous_month_count;
-  const previousMonth = formatDate(summary.previous_month, { month: 'long' });
+const formatCount = (count: number, word: string) => `${count} ${count === 1 ? word : `${word}s`}`;
+
+const compareMonths = ({ month_count, previous_month_count }: VisitSummary, today: string) => {
+  const difference = month_count - previous_month_count;
+  const previousMonth = formatDate(addDays(`${today.slice(0, 7)}-01`, -1), { month: 'long' });
 
   if (difference === 0) return `Same as ${previousMonth}`;
 
   return `${Math.abs(difference)} ${difference > 0 ? 'more' : 'fewer'} than ${previousMonth}`;
 };
 
-const CustomVisitStats = ({ summary }: CustomVisitStatsProps) => {
+const CustomVisitStats = ({ summary, today }: CustomVisitStatsProps) => {
   const stats = [
-    { icon: CalendarCheck, label: 'This month', value: `${summary.month_count} visits`, hint: compareMonths(summary) },
+    {
+      icon: CalendarCheck,
+      label: 'This month',
+      value: formatCount(summary.month_count, 'visit'),
+      hint: compareMonths(summary, today),
+    },
     {
       icon: TrendingUp,
       label: 'This year',
-      value: `${summary.year_count} visits`,
-      hint: `About ${summary.weekly_average} a week`,
+      value: formatCount(summary.year_count, 'visit'),
+      hint: 'Since January 1',
     },
     {
       icon: Flame,
       label: 'Longest streak',
-      value: `${summary.longest_streak_weeks} weeks`,
+      value: formatCount(summary.longest_weekly_streak, 'week'),
       hint: '3 or more visits a week',
     },
   ];

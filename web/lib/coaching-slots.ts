@@ -1,48 +1,54 @@
-import { getMinutesAhead, getWeekday, toMinutes, toTimeString } from '@/lib/coaching-dates';
-import type { Availability, TimeSlot } from '@/types/coaching';
+import { toGymDate } from '@/lib/clock';
+import type { SessionStatus } from '@/types/coaching';
 
-const FREE_CANCEL_MINUTES = 720;
+const FREE_CANCEL_MS = 12 * 60 * 60 * 1000;
+const MINUTE_MS = 60_000;
 
-export const canReturnSession = ({ date, start_time }: TimeSlot): boolean =>
-  getMinutesAhead(date, start_time) >= FREE_CANCEL_MINUTES;
+const timeFormat = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Manila',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
 
-export const hasOverlap = (first: TimeSlot, second: TimeSlot): boolean => {
-  const firstStart = toMinutes(first.start_time);
-  const secondStart = toMinutes(second.start_time);
-
-  return (
-    first.date === second.date &&
-    firstStart < secondStart + second.minutes &&
-    secondStart < firstStart + first.minutes
-  );
+type Start = {
+  starts_at: string;
 };
 
-export const compareSlots = (first: TimeSlot, second: TimeSlot): number =>
-  `${first.date}${first.start_time}`.localeCompare(`${second.date}${second.start_time}`);
-
-export const countSlots = (startTime: string, endTime: string, minutes: number): number =>
-  Math.max(0, Math.floor((toMinutes(endTime) - toMinutes(startTime)) / minutes));
-
-export const isAvailableOn = (availability: Availability, date: string): boolean =>
-  availability.available_date === date || availability.weekday === getWeekday(date);
-
-const splitAvailability = (availability: Availability, date: string): TimeSlot[] => {
-  const { start_time, end_time, session_minutes } = availability;
-
-  return Array.from({ length: countSlots(start_time, end_time, session_minutes) }, (_, position) => ({
-    date,
-    start_time: toTimeString(toMinutes(start_time) + position * session_minutes),
-    minutes: session_minutes,
-  }));
+type Period = Start & {
+  ends_at: string;
 };
 
-export const getDaySlots = (availabilities: Availability[], date: string): TimeSlot[] =>
-  availabilities
-    .filter((availability) => isAvailableOn(availability, date))
-    .flatMap((availability) => splitAvailability(availability, date))
-    .filter((slot) => getMinutesAhead(slot.date, slot.start_time) > 0)
-    .reduce<TimeSlot[]>((kept, slot) => (kept.some((other) => hasOverlap(other, slot)) ? kept : [...kept, slot]), [])
-    .sort(compareSlots);
+export type TimeSlot = Start & {
+  date: string;
+  start_time: string;
+  minutes: number;
+};
 
-export const getFreeSlots = (availabilities: Availability[], booked: TimeSlot[], date: string): TimeSlot[] =>
-  getDaySlots(availabilities, date).filter((slot) => !booked.some((session) => hasOverlap(session, slot)));
+export type MemberSession = TimeSlot & {
+  id: string;
+  coach_name: string;
+  type: string;
+  status: SessionStatus;
+  is_returned: boolean | null;
+};
+
+export const toTimeSlot = ({ starts_at, ends_at }: Period): TimeSlot => ({
+  starts_at,
+  date: toGymDate(starts_at),
+  start_time: timeFormat.format(new Date(starts_at)),
+  minutes: Math.round((Date.parse(ends_at) - Date.parse(starts_at)) / MINUTE_MS),
+});
+
+export const hasStarted = ({ starts_at }: Start, now: string): boolean => Date.parse(starts_at) <= Date.parse(now);
+
+export const isUpcoming = (session: Start & { status: SessionStatus }, now: string): boolean =>
+  session.status === 'scheduled' && !hasStarted(session, now);
+
+export const canReturnSession = ({ starts_at }: Start, now: string): boolean =>
+  Date.parse(starts_at) - Date.parse(now) >= FREE_CANCEL_MS;
+
+export const compareSlots = (first: Start, second: Start): number =>
+  Date.parse(first.starts_at) - Date.parse(second.starts_at);
+
+export const getNow = (): string => new Date().toISOString();

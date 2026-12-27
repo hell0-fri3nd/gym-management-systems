@@ -1,132 +1,78 @@
 import 'server-only';
 
-import { SAMPLE_TODAY } from '@/lib/format';
-import type {
-  AttendSample,
-  GymBusyness,
-  PeakDay,
-  ScanResult,
-  Visit,
-  VisitMethod,
-  VisitMonth,
-  VisitSummary,
-  Weekday,
+import { apiFetch } from '@/data/api-client';
+import { NotFoundError } from '@/lib/errors';
+import { toQueryString } from '@/lib/query';
+import { createVisitCodeHeader } from '@/lib/visit-code';
+import { type DeskVisitPage, deskVisitPageSchema } from '@/types/check-in';
+import {
+  type AttendanceFilters,
+  type AttendForm,
+  type AttendVisit,
+  type AttendVisitCreated,
+  attendVisitCreatedSchema,
+  attendVisitSchema,
+  type Visit,
+  type VisitPage,
+  visitPageSchema,
+  visitSchema,
+  type VisitSummary,
+  visitSummarySchema,
 } from '@/types/visit';
 
-const FIRST_PEAK_HOUR = 8;
+export const VISIT_PAGE_SIZE = 30;
 
-const toDateTime = (date: string, time: string): string => `${date}T${time}:00+08:00`;
+const OWN_VISIT_PATH = '/visits/current';
+const CURRENT_VISIT_PATH = '/public/visits/current';
 
-const createVisit = (
-  date: string,
-  method: VisitMethod,
-  start: string,
-  end: string | null,
-  minutes: number | null,
-): Visit => ({
-  id: `visit-${date}`,
-  date,
-  checked_in_at: toDateTime(date, start),
-  checked_out_at: end ? toDateTime(date, end) : null,
-  minutes,
-  method,
-});
-
-const createPeakDay = (
-  weekday: Weekday,
-  levels: number[],
-  busiestHour: number,
-  quietestFrom: number,
-  quietestTo: number,
-): PeakDay => ({
-  weekday,
-  hours: levels.map((level, index) => ({ hour: FIRST_PEAK_HOUR + index, level })),
-  busiest_hour: busiestHour,
-  quietest_from: quietestFrom,
-  quietest_to: quietestTo,
-});
-
-const SAMPLE_MONTHS: VisitMonth[] = [
-  {
-    month: '2026-12-01',
-    total: 14,
-    visits: [
-      createVisit('2026-12-24', 'app', '18:12', '19:40', 88),
-      createVisit('2026-12-22', 'qr_form', '18:40', '20:05', 85),
-      createVisit('2026-12-21', 'staff', '07:05', null, null),
-      createVisit('2026-12-19', 'app', '18:30', '19:55', 85),
-      createVisit('2026-12-17', 'qr_form', '18:18', '19:30', 72),
-      createVisit('2026-12-15', 'app', '18:45', '20:10', 85),
-    ],
-  },
-  {
-    month: '2026-11-01',
-    total: 11,
-    visits: [
-      createVisit('2026-11-28', 'app', '18:20', '19:35', 75),
-      createVisit('2026-11-26', 'qr_form', '18:35', '19:50', 75),
-      createVisit('2026-11-24', 'app', '18:50', '20:00', 70),
-    ],
-  },
-];
-
-const SAMPLE_SUMMARY: VisitSummary = {
-  month: '2026-12-01',
-  month_count: 14,
-  previous_month: '2026-11-01',
-  previous_month_count: 11,
-  year_count: 139,
-  weekly_average: 3,
-  longest_streak_weeks: 5,
-};
-
-const SAMPLE_PEAK_DAYS: Record<Weekday, PeakDay> = {
-  mon: createPeakDay('mon', [52, 40, 30, 28, 34, 22, 18, 26, 48, 80, 100, 88], 18, 13, 15),
-  tue: createPeakDay('tue', [48, 38, 28, 26, 32, 24, 17, 24, 44, 76, 100, 84], 18, 13, 15),
-  wed: createPeakDay('wed', [50, 42, 30, 24, 30, 26, 20, 28, 46, 82, 94, 100], 19, 13, 15),
-  thu: createPeakDay('thu', [46, 36, 26, 20, 28, 30, 24, 28, 42, 74, 100, 86], 18, 10, 12),
-  fri: createPeakDay('fri', [54, 44, 32, 28, 30, 22, 20, 34, 56, 100, 90, 62], 17, 13, 15),
-  sat: createPeakDay('sat', [69, 62, 38, 31, 31, 25, 19, 25, 38, 62, 100, 75], 18, 13, 15),
-  sun: createPeakDay('sun', [78, 100, 84, 62, 44, 32, 26, 28, 36, 44, 40, 24], 9, 14, 16),
-};
-
-const SAMPLE_SCAN_RESULTS: ScanResult[] = [
-  {
-    outcome: 'checked_in',
-    date: SAMPLE_TODAY,
-    checked_in_at: toDateTime(SAMPLE_TODAY, '18:42'),
-    membership_name: 'Monthly',
-    membership_ends_on: '2026-12-31',
-    days_left: 5,
-    visits_this_month: 15,
-  },
-  {
-    outcome: 'checked_out',
-    checked_out_at: toDateTime(SAMPLE_TODAY, '20:05'),
-    minutes: 83,
-    visits_this_month: 15,
-  },
-  { outcome: 'membership_ended', ended_on: '2026-12-20', day_pass_price: '150.00' },
-];
-
-const SAMPLE_ATTEND: AttendSample = {
-  date: SAMPLE_TODAY,
-  full_name: 'Juan dela Cruz',
-  desk_email: 'juan@example.com',
-  day_pass_price: '150.00',
-  desk_check_in_sent_at: toDateTime(SAMPLE_TODAY, '18:50'),
-  checked_in_at: toDateTime(SAMPLE_TODAY, '18:51'),
-  desk_check_out_sent_at: toDateTime(SAMPLE_TODAY, '20:05'),
-  checked_out_at: toDateTime(SAMPLE_TODAY, '20:06'),
-  minutes: 75,
+const nullWhenNotFound = (error: unknown) => {
+  if (error instanceof NotFoundError) return null;
+  throw error;
 };
 
 export const visitData = {
-  listMonths: async (): Promise<VisitMonth[]> => SAMPLE_MONTHS,
-  getSummary: async (): Promise<VisitSummary> => SAMPLE_SUMMARY,
-  getPeakDay: async (weekday: Weekday): Promise<PeakDay> => SAMPLE_PEAK_DAYS[weekday],
-  getBusyness: async (): Promise<GymBusyness> => 'quiet',
-  listScanResults: async (): Promise<ScanResult[]> => SAMPLE_SCAN_RESULTS,
-  getAttendSample: async (): Promise<AttendSample> => SAMPLE_ATTEND,
-  getScreenTime: async (): Promise<string> => toDateTime(SAMPLE_TODAY, '18:42'),
+  listForMember: (memberId: string, page: number): Promise<VisitPage> =>
+    apiFetch(`/visits${toQueryString({ view: 'history', person_id: memberId, page, size: VISIT_PAGE_SIZE })}`, {
+      schema: visitPageSchema,
+    }),
+
+  listForDesk: ({ from, to, page }: AttendanceFilters): Promise<DeskVisitPage> =>
+    apiFetch(
+      `/visits${toQueryString({ view: 'history', date_from: from, date_to: to, page, size: VISIT_PAGE_SIZE })}`,
+      { schema: deskVisitPageSchema },
+    ),
+
+  getSummary: (): Promise<VisitSummary> => apiFetch('/visits/summary', { schema: visitSummarySchema }),
+
+  findOwn: (): Promise<Visit | null> => apiFetch(OWN_VISIT_PATH, { schema: visitSchema }).catch(nullWhenNotFound),
+
+  requestCheckIn: (): Promise<Visit> => apiFetch(OWN_VISIT_PATH, { method: 'POST', schema: visitSchema }),
+
+  cancelRequest: (): Promise<Visit> => apiFetch(`${OWN_VISIT_PATH}/cancel`, { method: 'POST', schema: visitSchema }),
+
+  checkOutOwn: (): Promise<Visit> =>
+    apiFetch(`${OWN_VISIT_PATH}/check-out`, { method: 'POST', schema: visitSchema }),
+
+  sendForm: (form: AttendForm): Promise<AttendVisitCreated> =>
+    apiFetch('/public/visits', {
+      method: 'POST',
+      body: form,
+      schema: attendVisitCreatedSchema,
+      isPublic: true,
+    }),
+
+  findCurrent: (visitCode: string): Promise<AttendVisit | null> =>
+    apiFetch(CURRENT_VISIT_PATH, {
+      headers: createVisitCodeHeader(visitCode),
+      schema: attendVisitSchema,
+      isPublic: true,
+    }).catch(nullWhenNotFound),
+
+  checkOutCurrent: (visitCode: string): Promise<AttendVisit | null> =>
+    apiFetch(`${CURRENT_VISIT_PATH}/check-out`, {
+      method: 'POST',
+      headers: createVisitCodeHeader(visitCode),
+      schema: attendVisitSchema,
+      isPublic: true,
+    }).catch(nullWhenNotFound),
 };

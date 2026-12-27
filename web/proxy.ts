@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from 'next/server';
 
 import { createContentSecurityPolicy, createNonce } from '@/lib/content-security-policy';
+import { DISPLAY_COOKIE, QR_PATH } from '@/lib/display-token';
 import { CSP_HEADER, NONCE_HEADER, SIGN_IN_TARGET_HEADER } from '@/lib/proxy-headers';
 import {
   applyToRequest,
@@ -10,7 +11,7 @@ import {
   hasSessionCookie,
   type SessionCheck,
 } from '@/lib/proxy-session';
-import { REFRESH_COOKIE } from '@/lib/session-cookies';
+import { hasTimeLeft, REFRESH_COOKIE } from '@/lib/session-cookies';
 import { createSignInHref, PIN_PATH, SIGN_IN_PATH, signInParamsSchema } from '@/lib/sign-in-paths';
 
 type Decision = {
@@ -19,10 +20,13 @@ type Decision = {
   signInTarget?: string;
 };
 
-const PUBLIC_PATHS = new Set(['/attend', '/qr']);
+const PUBLIC_PATHS = new Set(['/attend', '/attend/events', '/qr/code', '/forgot-password', '/set-password']);
 const LEAVE_ALONE: Decision = { session: { status: 'unchecked' } };
 
 const isPageView = ({ method }: NextRequest) => method === 'GET' || method === 'HEAD';
+
+const isStartedQrScreen = ({ cookies, nextUrl }: NextRequest) =>
+  nextUrl.pathname === QR_PATH && hasTimeLeft(cookies.get(DISPLAY_COOKIE)?.value, 0);
 
 const readSignInParams = ({ nextUrl }: NextRequest) =>
   signInParamsSchema.parse(Object.fromEntries(nextUrl.searchParams));
@@ -70,7 +74,7 @@ const decide = async (request: NextRequest): Promise<Decision> => {
   const { pathname } = request.nextUrl;
   const isSignInPage = pathname === SIGN_IN_PATH || pathname === PIN_PATH;
 
-  if (PUBLIC_PATHS.has(pathname)) return LEAVE_ALONE;
+  if (PUBLIC_PATHS.has(pathname) || isStartedQrScreen(request)) return LEAVE_ALONE;
   if (!isSignInPage) return decideProtected(request);
   if (!isPageView(request)) return LEAVE_ALONE;
 

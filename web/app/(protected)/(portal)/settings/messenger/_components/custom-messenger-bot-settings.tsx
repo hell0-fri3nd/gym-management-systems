@@ -2,15 +2,15 @@ import { Pencil } from 'lucide-react';
 
 import CustomSection from '@/components/custom/custom-section';
 import { Button } from '@/components/ui/button';
+import { toGymDate } from '@/lib/clock';
 import { formatShortDate } from '@/lib/format';
-import type { MessengerSettings } from '@/types/messenger';
+import type { MessengerConnection } from '@/types/messenger';
 
 import { ANSWER_OPTIONS, HANDOVER_OPTIONS, SCHEDULE_LABELS, summarize } from '../_lib/messenger-options';
 import type { SetupStep } from '../_lib/use-messenger-setup';
 
 type CustomMessengerBotSettingsProps = {
-  settings: MessengerSettings;
-  testedOn?: string;
+  connection: MessengerConnection;
   onEdit: (step: SetupStep) => void;
 };
 
@@ -22,15 +22,17 @@ const shorten = (message: string) => {
   return opening.length < message.length ? `${opening}…` : message;
 };
 
-const CustomMessengerBotSettings = ({ settings, testedOn, onEdit }: CustomMessengerBotSettingsProps) => {
+const CustomMessengerBotSettings = ({ connection, onEdit }: CustomMessengerBotSettingsProps) => {
   const rows: SettingRow[] = [
-    { label: 'What it answers', value: summarize(ANSWER_OPTIONS, settings.answers), step: 2 },
-    { label: 'When staff take over', value: summarize(HANDOVER_OPTIONS, settings.handovers), step: 3 },
-    { label: 'When it answers', value: SCHEDULE_LABELS[settings.schedule], step: 3 },
-    { label: 'First message', value: shorten(settings.first_message), step: 3 },
+    { label: 'What it answers', value: summarize(ANSWER_OPTIONS, connection), step: 2 },
+    { label: 'When staff take over', value: summarize(HANDOVER_OPTIONS, connection), step: 3 },
+    { label: 'When it answers', value: SCHEDULE_LABELS[connection.answer_schedule], step: 3 },
+    { label: 'First message', value: shorten(connection.first_message), step: 3 },
     {
       label: 'Test the bot',
-      value: testedOn ? `Last tested ${formatShortDate(testedOn)}` : 'Not tested yet',
+      value: connection.last_tested_at
+        ? `Last tested ${formatShortDate(toGymDate(connection.last_tested_at))}`
+        : 'Not tested yet',
       step: 4,
     },
   ];
