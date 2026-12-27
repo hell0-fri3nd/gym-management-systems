@@ -56,16 +56,17 @@ def matches_text(text: str) -> ColumnElement[bool]:
     # Backslash is PostgreSQL's own escape character in LIKE
     escaped = re.sub(r"([\\%_])", r"\\\1", text.strip())
     number = re.sub(r"[\s-]", "", escaped)
-    return or_(
+    matches = [
         User.name.ilike(f"%{escaped}%"),
-        User.contact_number.like(f"%{number}%"),
         User.account_number.ilike(f"%{escaped}%"),
-    )
+    ]
+    # An empty number would match everyone
+    if number:
+        matches.append(User.contact_number.like(f"%{number}%"))
+    return or_(*matches)
 
 
-def order_users(
-    sort: str | None, allowed: dict[str, InstrumentedAttribute]
-) -> list[ColumnElement]:
+def order_users(sort: str | None, allowed: dict[str, InstrumentedAttribute]) -> list[ColumnElement]:
     """Return the ORDER BY for a `sort` value. Raises `InvalidValueError` for another field."""
     field = (sort or "name").removeprefix("-")
     if (column := allowed.get(field)) is None:
