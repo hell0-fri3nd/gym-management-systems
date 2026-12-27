@@ -1,5 +1,15 @@
-from .dependencies import PublicVisitServiceDep
+from .dependencies import CurrentVisitServiceDep, PublicCheckInServiceDep
 from .router import router
-from .services import PublicVisitService
+from .schemas import PublicVisitCreate, PublicVisitCreated, PublicVisitRead
+from .services import CurrentVisitService, PublicCheckInService
 
-__all__ = ["PublicVisitService", "PublicVisitServiceDep", "router"]
+__all__ = [
+    "CurrentVisitService",
+    "CurrentVisitServiceDep",
+    "PublicCheckInService",
+    "PublicCheckInServiceDep",
+    "PublicVisitCreate",
+    "PublicVisitCreated",
+    "PublicVisitRead",
+    "router",
+]

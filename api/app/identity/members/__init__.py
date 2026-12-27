@@ -1,5 +1,11 @@
-from .dependencies import MemberServiceDep
+from .dependencies import MemberServiceDep, RegistrationServiceDep
 from .router import router
-from .services import MemberService
+from .services import MemberService, RegistrationService
 
-__all__ = ["MemberService", "MemberServiceDep", "router"]
+__all__ = [
+    "MemberService",
+    "MemberServiceDep",
+    "RegistrationService",
+    "RegistrationServiceDep",
+    "router",
+]

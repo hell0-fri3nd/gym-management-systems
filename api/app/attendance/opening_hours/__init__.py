@@ -1,5 +1,15 @@
-from .dependencies import OpeningHourServiceDep
+from .dependencies import OpeningHoursDirectoryDep, OpeningHourServiceDep
 from .router import router
-from .services import OpeningHourService
+from .schemas import OpeningHoursRead, OpeningHoursReplace
+from .services import DayHours, OpeningHoursDirectory, OpeningHourService
 
-__all__ = ["OpeningHourService", "OpeningHourServiceDep", "router"]
+__all__ = [
+    "DayHours",
+    "OpeningHourService",
+    "OpeningHourServiceDep",
+    "OpeningHoursDirectory",
+    "OpeningHoursDirectoryDep",
+    "OpeningHoursRead",
+    "OpeningHoursReplace",
+    "router",
+]
